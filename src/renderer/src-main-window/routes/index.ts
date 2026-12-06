@@ -1,6 +1,7 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 
 import Automation from '@main-window/views/automation/Automation.vue'
+import HksGuide from '@main-window/views/hks-guide/HksGuide.vue'
 import OngoingGame from '@main-window/views/ongoing-game/OngoingGame.vue'
 import PlayerTabs from '@main-window/views/player-tabs/PlayerTabs.vue'
 import Test from '@main-window/views/test/Test.vue'
@@ -34,6 +35,11 @@ const router = createRouter({
       name: 'automation',
       path: '/automation/:section?',
       component: Automation
+    },
+    {
+      name: 'hks',
+      path: '/hks',
+      component: HksGuide
     },
     {
       name: 'test',

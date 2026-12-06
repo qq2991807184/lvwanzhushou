@@ -184,6 +184,7 @@ navigation:
       ongoing-game: 对局
       automation: 自动操作
       toolkit: 工具集
+      hks: 海斗攻略
       test: 测试
     status:
       respawned: 已复活
@@ -237,3 +238,31 @@ secondaryWindow:
   minimize: 最小化
   pin: 置顶
   unpin: 取消置顶
+hksGuide:
+  heroTab: 英雄攻略
+  augmentTab: 海克斯图鉴
+  searchPlaceholder: 搜索英雄
+  noHero: 没有匹配的英雄
+  pickHero: 选择左侧英雄查看攻略
+  loading: 攻略加载中
+  noGuide: 暂无攻略数据
+  aramBuff: 大乱斗 Buff
+  tabBuilds: 出装
+  tabPoints: 加点
+  tabAugments: 海克斯推荐
+  tabSkills: 技能
+  build: 方案
+  startItems: 出门装
+  coreItems: 六神装
+  shoes: 鞋子
+  otherItems: 备选
+  forge: 强化海克斯锻造
+  highRate: 高胜率核心组合
+  priority: 加点优先级
+  noPoints: 暂无加点数据
+  augmentCombos: 推荐海克斯组合
+  hot: 热门
+  augmentSearch: 搜索海克斯
+  noAugment: 没有匹配的海克斯
+  recommendHeroes: 推荐英雄
+  versionChanges: 版本改动

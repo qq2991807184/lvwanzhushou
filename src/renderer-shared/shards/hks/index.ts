@@ -55,4 +55,19 @@ export class HksRenderer implements IAkariShardInitDispose {
       store.syncing = false
     }
   }
+
+  /** 英雄清单（championId + 中文名 + 英文别名） */
+  async getHeroList() {
+    return this._context.ipc.call(HKS_MAIN_NAMESPACE, 'getHeroList')
+  }
+
+  /** 单英雄攻略包（出装 / 加点 / 海克斯推荐 / 技能详情 / 大乱斗 buff） */
+  async getHeroGuide(heroName: string) {
+    return this._context.ipc.call(HKS_MAIN_NAMESPACE, 'getHeroGuide', heroName)
+  }
+
+  /** 海克斯图鉴 + 装备库整包（前端缓存一次） */
+  async getAugmentsBundle() {
+    return this._context.ipc.call(HKS_MAIN_NAMESPACE, 'getAugmentsBundle')
+  }
 }

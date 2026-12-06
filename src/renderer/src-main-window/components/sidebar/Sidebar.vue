@@ -61,6 +61,7 @@ import {
   Games24Filled as Games24FilledIcon
 } from '@vicons/fluent'
 import { AnalyticsRound as AnalyticsRoundIcon } from '@vicons/material'
+import { Book as BookIcon } from '@vicons/ionicons5'
 import { useTranslation } from 'i18next-vue'
 import { NIcon } from 'naive-ui'
 import {
@@ -192,6 +193,11 @@ const menu = computed(() => {
       key: 'toolkit',
       icon: renderIcon(ToolFilledIcon),
       name: t('navigation.sidebar.menu.toolkit')
+    },
+    {
+      key: 'hks',
+      icon: renderIcon(BookIcon),
+      name: t('navigation.sidebar.menu.hks')
     },
     {
       key: 'test',

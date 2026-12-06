@@ -185,6 +185,7 @@ navigation:
       ongoing-game: Ongoing Game
       automation: Automation
       toolkit: Toolkit
+      hks: HKS Guide
       test: Test
     status:
       respawned: Respawned
@@ -238,3 +239,31 @@ secondaryWindow:
   minimize: Minimize
   pin: Pin
   unpin: Unpin
+hksGuide:
+  heroTab: Heroes
+  augmentTab: Augments
+  searchPlaceholder: Search champions
+  noHero: No matching champion
+  pickHero: Pick a champion to view its guide
+  loading: Loading guide
+  noGuide: No guide data
+  aramBuff: ARAM Buff
+  tabBuilds: Builds
+  tabPoints: Skill Order
+  tabAugments: Augments
+  tabSkills: Abilities
+  build: Build
+  startItems: Starting Items
+  coreItems: Core Build
+  shoes: Boots
+  otherItems: Alternatives
+  forge: Forge Augments
+  highRate: High Win-Rate Combos
+  priority: Skill Priority
+  noPoints: No skill order data
+  augmentCombos: Recommended Augment Combos
+  hot: Hot
+  augmentSearch: Search augments
+  noAugment: No matching augment
+  recommendHeroes: Recommended Champions
+  versionChanges: Version Changes
