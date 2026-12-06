@@ -84,6 +84,15 @@ describe('classifyDllOrigin 来源识别', () => {
     expect(classifyDllOrigin('CN=Riot Games, Inc.', 'Riot Games', 'LoL', '')).toBe('official')
     expect(classifyDllOrigin('', 'Pengu Loader', 'Pengu Loader', '')).toBe('skin-tool')
     expect(classifyDllOrigin('', 'Tencent', 'WeGame', '')).toBe('tencent')
+    // 微软签名的系统运行库（xinput1_3.dll 等）是游戏自带组件，必须受保护
+    expect(
+      classifyDllOrigin(
+        'CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US',
+        'Microsoft Corporation',
+        'Microsoft Common Controller API',
+        'Xbox Controller API'
+      )
+    ).toBe('official')
     expect(classifyDllOrigin('', '', '', '')).toBe('unknown')
     // 无签名无版本信息的任意文件不该被当成官方/换肤工具
     expect(classifyDllOrigin('', 'some cheat', 'hack menu', 'aimbot')).toBe('unknown')

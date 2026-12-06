@@ -367,7 +367,7 @@ skinSwap:
     hijack: 劫持 DLL
     hijackGroupTitle: 劫持 DLL（按来源识别，逐个勾选）
     originSkinTool: 换肤工具释放的残留，已默认勾选
-    originOfficial: Riot 官方签名文件，强制保护不可删
+    originOfficial: Riot/微软签名的官方或系统文件（游戏自带），强制保护不可删
     originTencent: 腾讯系组件（WeGame 等），删除可能影响相关功能，默认不勾
     originUnknown: 识别不了来源（可能是外挂或其他工具注入），默认不勾、自己决定
     safe: 日志缓存

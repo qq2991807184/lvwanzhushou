@@ -845,7 +845,7 @@ const HIJACK_ORIGIN_META: Record<
   { label: string; hintKey: string; tagType: 'success' | 'warning' | 'info' | 'error' }
 > = {
   'skin-tool': { label: '换肤工具', hintKey: 'skinSwap.clean.originSkinTool', tagType: 'success' },
-  official: { label: 'Riot 官方', hintKey: 'skinSwap.clean.originOfficial', tagType: 'info' },
+  official: { label: '官方/系统组件', hintKey: 'skinSwap.clean.originOfficial', tagType: 'info' },
   tencent: { label: '腾讯系组件', hintKey: 'skinSwap.clean.originTencent', tagType: 'warning' },
   unknown: { label: '来源不明', hintKey: 'skinSwap.clean.originUnknown', tagType: 'error' }
 }
@@ -928,6 +928,9 @@ async function onCleanScan(): Promise<void> {
   } catch {
     cleanScan.value = null
     message.warning(t('skinSwap.clean.scanFailed'))
+  } finally {
+    // 扫描结束（无论成败）必须复位，否则按钮永久转圈
+    cleanBusy.value = false
   }
 }
 

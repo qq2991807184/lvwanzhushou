@@ -368,7 +368,7 @@ skinSwap:
     hijack: Hijack DLLs
     hijackGroupTitle: Hijack DLLs (grouped by detected source, select individually)
     originSkinTool: Left by skin tools, checked by default
-    originOfficial: Signed by Riot Games, protected and cannot be removed
+    originOfficial: Signed by Riot/Microsoft (official or system files shipped with the game), protected and cannot be removed
     originTencent: Tencent components (WeGame etc.), unchecked by default
     originUnknown: Unidentified source (possibly another tool), unchecked by default — decide yourself
     safe: Logs & caches

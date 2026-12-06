@@ -176,6 +176,11 @@ export function classifyDllOrigin(
   if (text.includes('tencent') || text.includes('腾讯') || text.includes('wegame')) {
     return 'tencent'
   }
+  // 微软签名的系统运行库（如 xinput1_3.dll / dinput8.dll）是游戏自带组件，
+  // 名单按文件名匹配会误报，必须归入受保护来源而不是「来源不明」
+  if (text.includes('microsoft') || text.includes('微软')) {
+    return 'official'
+  }
   return 'unknown'
 }
 
