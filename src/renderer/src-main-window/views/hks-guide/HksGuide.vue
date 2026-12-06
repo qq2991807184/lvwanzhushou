@@ -6,7 +6,7 @@
     </div>
     <iframe
       class="hks-guide__frame"
-      src="akari://local/hksweb/index.html"
+      src="akari://hksweb/index.html"
       :class="{ 'hks-guide__frame--visible': loaded }"
       @load="loaded = true"
     ></iframe>

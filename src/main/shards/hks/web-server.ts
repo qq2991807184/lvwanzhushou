@@ -43,28 +43,26 @@ function readResponse(file: string): Response {
 
 /**
  * 原版海斗 web 应用（resources/hks-web）+ 数据文件（resources/hks-data）
- * 通过 akari:// 协议暴露：
- *   akari://local/hksweb/index.html   → 海斗页面入口
- *   akari://local/hks/data/<name>.json → 数据文件
+ * 通过单一 akari 协议 domain `hksweb` 暴露（domain 即 URL 的 host 段）：
+ *   akari://hksweb/index.html           → 海斗页面入口
+ *   akari://hksweb/hks/data/<name>.json → 数据文件
  *
- * 页面内相对引用 ./app.js ./styles.css 解析为 akari://local/hksweb/...，
- * 绝对 fetch /hks/data/*.json 解析为 akari://local/hks/data/...，
- * 分别命中下面两个 domain handler。
+ * 页面 origin 是 akari://hksweb：
+ * - 相对引用 ./app.js ./styles.css 解析为 akari://hksweb/app.js → hks-web 目录
+ * - 原版代码绝对 fetch /hks/data/*.json → akari://hksweb/hks/data/... → hks-data 目录
+ * - /api/* 等其余路径在 hks-web 目录下不存在 → 404，由原版代码静默处理
  */
 export function createHksWebDomainHandler(): AkariProtocolDomainHandler {
   return async (uri: string) => {
+    if (uri.startsWith('hks/data/')) {
+      const file = safeJoin(resolveResource('hks-data', ''), uri.slice('hks/data/'.length))
+      if (!file) return new Response('Forbidden', { status: 403 })
+      return readResponse(file)
+    }
+
     const file = safeJoin(resolveResource('hks-web', ''), uri)
     if (!file) return new Response('Forbidden', { status: 403 })
-    // 默认入口
     const target = uri === '' || uri.endsWith('/') ? path.join(file, 'index.html') : file
     return readResponse(target)
-  }
-}
-
-export function createHksDataDomainHandler(): AkariProtocolDomainHandler {
-  return async (uri: string) => {
-    const file = safeJoin(resolveResource('hks-data', ''), uri)
-    if (!file) return new Response('Forbidden', { status: 403 })
-    return readResponse(file)
   }
 }

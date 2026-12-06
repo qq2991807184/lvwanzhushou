@@ -8,7 +8,7 @@ import { HKS_MAIN_NAMESPACE, type HksMainContext } from './context'
 import { HksIpcHandlers } from './ipc-handlers'
 import { HksMainState } from './state'
 import { HksTierService } from './data-loader'
-import { createHksDataDomainHandler, createHksWebDomainHandler } from './web-server'
+import { createHksWebDomainHandler } from './web-server'
 
 @Shard(HksMain.id)
 export class HksMain implements IAkariShardInitDispose {
@@ -62,7 +62,6 @@ export class HksMain implements IAkariShardInitDispose {
   private _setupWebProtocol() {
     try {
       this._protocol.registerDomain('hksweb', createHksWebDomainHandler())
-      this._protocol.registerDomain('hks', createHksDataDomainHandler())
     } catch (e) {
       this._logger.warn({
         message: `海斗 web 协议注册失败：${e instanceof Error ? e.message : String(e)}`,
