@@ -1,9 +1,16 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+
+// userData 覆盖目录（临时目录，每轮测试可写入验证覆盖优先级）
+const TEST_USER_DATA = fs.mkdtempSync(path.join(os.tmpdir(), 'lvwan-hks-test-'))
 
 vi.mock('electron', () => ({
   app: {
     // 测试运行于项目根（vitest cwd = 项目根），与 dev 模式 getAppPath() 一致
-    getAppPath: vi.fn(() => process.cwd())
+    getAppPath: vi.fn(() => process.cwd()),
+    getPath: vi.fn(() => TEST_USER_DATA)
   }
 }))
 
@@ -59,6 +66,24 @@ describe('createHksWebDomainHandler', () => {
   test('optional data file missing → 404 (原版 loadOptionalJSON 静默兜底)', async () => {
     const res = await handler('hks/data/runtime_overrides/index.json', new Request('akari://hksweb/hks/data/runtime_overrides/index.json'), CTX)
     expect(res.status).toBe(404)
+  })
+
+  test('userData 覆盖优先：云同步落盘文件优先于打包内置', async () => {
+    // 打包内置 heroes_index 是 9 月快照；userData 写入新版本后页面应读到新版本
+    const overrideDir = path.join(TEST_USER_DATA, 'hks-data')
+    fs.mkdirSync(overrideDir, { recursive: true })
+    fs.writeFileSync(
+      path.join(overrideDir, 'cloud_admin_combination_doc.json'),
+      JSON.stringify({ _id: 'test', list: [{ v: 'new' }], updateTime: { $date: { $numberLong: '1790611277815' } } })
+    )
+    try {
+      const res = await handler('hks/data/cloud_admin_combination_doc.json', new Request('akari://hksweb/hks/data/cloud_admin_combination_doc.json'), CTX)
+      expect(res.status).toBe(200)
+      const json = <any>await res.json()
+      expect(json.list?.[0]?.v).toBe('new')
+    } finally {
+      fs.rmSync(path.join(overrideDir, 'cloud_admin_combination_doc.json'), { force: true })
+    }
   })
 
   test('path traversal blocked', async () => {

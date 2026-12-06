@@ -20,6 +20,16 @@ function resolveResource(dir: string, filename: string): string {
   return path.join(app.getAppPath(), 'resources', dir, filename)
 }
 
+/**
+ * 数据文件解析：与 data-loader 一致，优先 userData/hks-data（云同步落盘目录），
+ * 不存在时回落到打包内置的 resources/hks-data。
+ */
+function resolveDataFile(filename: string): string {
+  const override = path.join(app.getPath('userData'), 'hks-data', filename)
+  if (fs.existsSync(override)) return override
+  return resolveResource('hks-data', filename)
+}
+
 function safeJoin(baseDir: string, relative: string): string | null {
   const resolved = path.resolve(baseDir, relative)
   if (!resolved.startsWith(path.resolve(baseDir) + path.sep)) {
@@ -93,9 +103,10 @@ export function createHksWebDomainHandler(options: HksWebHandlerOptions = {}): A
     }
 
     if (uri.startsWith('hks/data/')) {
-      const file = safeJoin(resolveResource('hks-data', ''), uri.slice('hks/data/'.length))
-      if (!file) return new Response('Forbidden', { status: 403 })
-      return readResponse(file)
+      const filename = uri.slice('hks/data/'.length)
+      // 仅允许纯文件名（可带一层子目录），防止借助路径穿越读 userData 下其它文件
+      if (!/^([\w-]+\/)?[\w-]+\.json$/.test(filename)) return new Response('Forbidden', { status: 403 })
+      return readResponse(resolveDataFile(filename))
     }
 
     const file = safeJoin(resolveResource('hks-web', ''), uri)

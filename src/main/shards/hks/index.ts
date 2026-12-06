@@ -9,6 +9,7 @@ import { HKS_MAIN_NAMESPACE, type HksMainContext } from './context'
 import { HksIpcHandlers } from './ipc-handlers'
 import { HksMainState } from './state'
 import { HksTierService } from './data-loader'
+import { syncHksCloudData } from './cloud-sync'
 import { createHksWebDomainHandler } from './web-server'
 
 @Shard(HksMain.id)
@@ -21,6 +22,8 @@ export class HksMain implements IAkariShardInitDispose {
   private readonly _logger: AkariLogger
   private readonly _context: HksMainContext
   private readonly _ipcHandlers: HksIpcHandlers
+  private _autoSyncTimer: NodeJS.Timeout | null = null
+  private _manualSync: ((manual: boolean) => Promise<void>) | null = null
 
   constructor(
     loggerFactory: LoggerFactoryMain,
@@ -36,7 +39,9 @@ export class HksMain implements IAkariShardInitDispose {
       mobxUtils: this._mobxUtils,
       ipc: this._ipc
     }
-    this._ipcHandlers = new HksIpcHandlers(this._context, this.tierService, this.state)
+    this._ipcHandlers = new HksIpcHandlers(this._context, this.tierService, this.state, async () => {
+      await this._manualSync?.(true)
+    })
   }
 
   async onInit() {
@@ -57,9 +62,15 @@ export class HksMain implements IAkariShardInitDispose {
     this._setupStateSync()
     this._ipcHandlers.register()
     this._setupWebProtocol()
+    this._startAutoCloudSync()
   }
 
-  async onDispose() {}
+  async onDispose() {
+    if (this._autoSyncTimer) {
+      clearInterval(this._autoSyncTimer)
+      this._autoSyncTimer = null
+    }
+  }
 
   private _setupWebProtocol() {
     try {
@@ -103,5 +114,40 @@ export class HksMain implements IAkariShardInitDispose {
       'syncing',
       'lastSync'
     ])
+  }
+
+  /**
+   * 云端构筑数据自动同步：启动 30 秒后拉一次，之后每 6 小时一轮。
+   * 与手动同步共用同一套状态（syncing/lastSync），成功后重载评级映射。
+   */
+  private _startAutoCloudSync() {
+    const run = async (manual: boolean) => {
+      if (this.state.syncing) return
+      this.state.syncing = true
+      try {
+        const info = await syncHksCloudData(this._logger)
+        this.state.lastSync = info
+        if (info.savedAt) {
+          this.tierService.reload()
+          this._logger.info({
+            message: `海斗云端数据自动同步完成：${info.message}`,
+            namespace: HksMain.id
+          })
+        } else if (manual) {
+          this._logger.warn({
+            message: `海斗云端数据同步失败：${info.message}`,
+            namespace: HksMain.id
+          })
+        }
+      } finally {
+        this.state.syncing = false
+      }
+    }
+
+    // 启动后 30 秒首拉，避开启动高峰；之后每 6 小时
+    setTimeout(() => void run(false), 30_000)
+    this._autoSyncTimer = setInterval(() => void run(false), 6 * 60 * 60 * 1000)
+    // 暴露给 ipc-handlers 的手动同步复用（保持单一实现）
+    this._manualSync = run
   }
 }

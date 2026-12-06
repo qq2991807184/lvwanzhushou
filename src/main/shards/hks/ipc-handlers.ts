@@ -1,17 +1,17 @@
 import type { HksMainContext } from './context'
 import type { HksTierService } from './data-loader'
 import type { HksMainState } from './state'
-import { syncHksCloudData } from './cloud-sync'
 
 export class HksIpcHandlers {
   constructor(
     private readonly _context: HksMainContext,
     private readonly _tierService: HksTierService,
-    private readonly _state: HksMainState
+    private readonly _state: HksMainState,
+    private readonly _sync: () => Promise<void>
   ) {}
 
   register() {
-    const { ipc, namespace, logger } = this._context
+    const { ipc, namespace } = this._context
 
     ipc.onCall(namespace, 'getTierMap', async () => {
       return this._tierService.getTierMap()
@@ -22,19 +22,13 @@ export class HksIpcHandlers {
     })
 
     ipc.onCall(namespace, 'syncCloudData', async () => {
-      if (this._state.syncing) {
-        return this._state.lastSync ?? { savedAt: '', officialCount: 0, approvedCount: 0, message: '正在同步中' }
-      }
-      this._state.syncing = true
-      try {
-        const info = await syncHksCloudData(logger)
-        this._state.lastSync = info
-        if (info.savedAt) {
-          this._tierService.reload()
-        }
-        return info
-      } finally {
-        this._state.syncing = false
+      // 手动同步与自动同步共用同一实现（HksMain._startAutoCloudSync）
+      await this._sync()
+      return this._state.lastSync ?? {
+        savedAt: '',
+        officialCount: 0,
+        approvedCount: 0,
+        message: '正在同步中'
       }
     })
   }
