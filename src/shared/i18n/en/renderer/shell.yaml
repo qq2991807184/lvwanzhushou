@@ -319,6 +319,10 @@ skinSwap:
   skinsLegend: '"Use this skin" writes into the current client slot and is visible in game; chromas are grouped under their base skin'
   loadingSkins: Loading skins…
   noSkinsForChampion: No skins indexed for this champion
+  browse:
+    heroLabel: Current selection
+    noSelection: Pick a champion on the left
+    previewTitle: Apply preview
   heroSub: '{{title}} · {{count}} skins'
   emptyStageTitle: Pick a champion on the left
   emptyStageSub: All of their skins will appear here. With champion sync on, selecting a champion in the client jumps here automatically.

@@ -94,7 +94,8 @@ export class SkinSwapMain implements IAkariShardInitDispose {
       leagueClient: this._leagueClient,
       state: this.state,
       getCatalog: () => this._catalog,
-      applySkin: (skinId, targetSkinId) => this._ipcHandlers.applySkin(skinId, targetSkinId ?? 0),
+      applySkin: (skinId, targetSkinId, options) =>
+        this._ipcHandlers.applySkin(skinId, targetSkinId ?? 0, options),
       dataRoot,
       log
     })

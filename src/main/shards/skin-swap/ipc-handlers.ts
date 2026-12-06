@@ -56,9 +56,18 @@ export class SkinSwapIpcHandlers {
       this._state.clearLogs()
     })
 
-    ipc.onCall(namespace, 'applySkin', async (_, skinId: number, targetSkinId = 0) => {
-      return this.applySkin(Number(skinId) || 0, Number(targetSkinId) || 0)
-    })
+    ipc.onCall(
+      namespace,
+      'applySkin',
+      async (
+        _,
+        skinId: number,
+        targetSkinId = 0,
+        options?: { remember?: boolean }
+      ) => {
+        return this.applySkin(Number(skinId) || 0, Number(targetSkinId) || 0, options)
+      }
+    )
     ipc.onCall(namespace, 'unapply', () => {
       const result = this._applier.unapply()
       this._state.setAppliedSkinId(null)
@@ -147,7 +156,15 @@ export class SkinSwapIpcHandlers {
     return this._state.snapshot()
   }
 
-  async applySkin(skinId: number, targetSkinId = 0): Promise<ApplyResult> {
+  /**
+   * options.remember：成功后是否写入英雄记忆表（默认 true）。
+   * 选人联动的「自动兜底」传 false——程序替用户随机挑的皮肤不该占记忆位。
+   */
+  async applySkin(
+    skinId: number,
+    targetSkinId = 0,
+    options?: { remember?: boolean }
+  ): Promise<ApplyResult> {
     if (!this._state.enabled) {
       return { ok: false, message: '换肤功能已关闭' }
     }
@@ -179,7 +196,9 @@ export class SkinSwapIpcHandlers {
       this._state.setAppliedSkinName(record.nameZh || record.name)
       this._state.setHookRunning(result.ok && this._applier.overlayRunning)
       this._state.setOverlayRunning(this._applier.overlayRunning)
-      this._watcher.remember(championIdOfSkin(skinId), skinId)
+      if (options?.remember !== false) {
+        this._watcher.remember(championIdOfSkin(skinId), skinId)
+      }
       return result
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error)

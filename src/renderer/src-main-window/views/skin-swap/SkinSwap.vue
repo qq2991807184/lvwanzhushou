@@ -38,69 +38,66 @@
         </span>
       </div>
 
-      <div class="sk-layout">
-        <section class="sk-card sk-champions-card">
-          <div class="sk-card__head">
-            <div class="sk-card__heading">
-              <div class="sk-card__title">{{ t('skinSwap.heroesCard') }}</div>
-              <div class="sk-card__subtitle">{{ championCountText }}</div>
-            </div>
-            <div class="sk-champ-search">
-              <NInput v-model:value="championQuery" size="small" clearable :placeholder="t('skinSwap.searchChampionPlaceholder')" />
-              <button type="button" class="sk-search-clear" :title="t('skinSwap.clearSearch')" @click="championQuery = ''">×</button>
-            </div>
+      <!-- 三栏浏览区（小鲸鱼布局）：左英雄列表 / 中 16:9 皮肤网格 / 右应用预览 -->
+      <div class="skx">
+        <aside class="skx__left">
+          <div class="skx-left__search">
+            <NInput
+              v-model:value="championQuery"
+              size="small"
+              clearable
+              :placeholder="t('skinSwap.searchChampionPlaceholder')"
+            />
           </div>
-
-          <div v-if="roles.length" class="sk-role-bar">
-            <NButton
-              size="tiny"
-              :type="selectedRoles.length ? 'default' : 'primary'"
-              :secondary="selectedRoles.length > 0"
+          <div v-if="roles.length" class="skx-left__roles">
+            <button
+              type="button"
+              class="skx-role"
+              :class="{ 'is-on': !selectedRoles.length }"
               @click="selectedRoles = []"
             >
               {{ t('skinSwap.roles.all') }}
-            </NButton>
-            <NButton
+            </button>
+            <button
               v-for="role in roles"
               :key="role.key"
-              size="tiny"
-              :type="selectedRoles.includes(role.key) ? 'primary' : 'default'"
-              :secondary="!selectedRoles.includes(role.key)"
+              type="button"
+              class="skx-role"
+              :class="{ 'is-on': selectedRoles.includes(role.key) }"
               :title="role.label"
               @click="toggleRole(role.key)"
             >
               {{ roleLabel(role) }}
-            </NButton>
+            </button>
           </div>
-
-          <NScrollbar class="sk-champion-list">
+          <NScrollbar class="skx-left__list">
             <div v-if="loadingChampions" class="sk-empty">{{ t('skinSwap.loadingChampions') }}</div>
             <template v-else-if="filteredChampions.length">
-              <div v-if="followChampion" class="sk-champ-group">{{ t('skinSwap.chipWatch') }} · {{ t('skinSwap.watchOnLabel') }}</div>
               <button
                 v-for="champion in orderedChampions"
                 :key="champion.id"
                 type="button"
-                class="sk-champ"
+                class="skx-champ"
                 :class="{ 'is-active': champion.id === selectedChampionId, 'is-follow': champion.id === followChampion }"
                 :title="champion.title"
                 @click="selectChampion(champion.id)"
               >
+                <span v-if="champion.id === followChampion" class="skx-champ__follow"></span>
                 <img
                   v-if="champIconVisible(champion)"
                   :key="champIconSrc(champion)"
-                  class="sk-champ__icon"
+                  class="skx-champ__icon"
                   :src="champIconSrc(champion)"
                   :alt="champion.name"
                   loading="lazy"
                   @error="onChampIconError(champion)"
                 />
-                <span v-else class="sk-champ__icon sk-champ__icon--fallback">{{ champion.name.slice(0, 1) }}</span>
-                <span class="sk-champ__text">
-                  <span class="sk-champ__name">{{ champion.name }}</span>
-                  <span class="sk-champ__title">{{ champion.title }}</span>
+                <span v-else class="skx-champ__icon skx-champ__icon--fallback">{{ champion.name.slice(0, 1) }}</span>
+                <span class="skx-champ__text">
+                  <span class="skx-champ__name">{{ champion.name }}</span>
+                  <span class="skx-champ__title">{{ champion.title }}</span>
                 </span>
-                <span class="sk-champ__count">{{ champion.skinCount }}</span>
+                <span class="skx-champ__count">{{ champion.skinCount }}</span>
               </button>
             </template>
             <div v-else class="sk-empty sk-empty--hint">
@@ -108,83 +105,198 @@
               {{ t('skinSwap.noChampionHint') }}
             </div>
           </NScrollbar>
+        </aside>
+
+        <section class="skx__main">
+          <div class="skx-topbar">
+            <span class="skx-topbar__label">{{ t('skinSwap.browse.heroLabel') }}</span>
+            <template v-if="selectedChampion">
+              <b class="skx-topbar__name">{{ selectedChampion.name }}</b>
+              <span class="skx-topbar__sub">{{ t('skinSwap.heroSub', { title: selectedChampion.title, count: totalSkinCount }) }}</span>
+            </template>
+            <span v-else class="skx-topbar__sub">{{ t('skinSwap.browse.noSelection') }}</span>
+            <div class="skx-topbar__spacer"></div>
+            <NButton size="tiny" quaternary :loading="loadingSkins" :disabled="!selectedChampionId" @click="() => loadSkins(selectedChampionId)">
+              {{ t('skinSwap.refresh') }}
+            </NButton>
+          </div>
+
+          <div class="skx-toolbar">
+            <div class="skx-toolbar__tabs">
+              <button
+                v-for="tab in filterTabs"
+                :key="tab.key"
+                type="button"
+                class="skx-tab"
+                :class="{ 'is-on': skinFilter === tab.key }"
+                @click="skinFilter = tab.key"
+              >
+                {{ tab.label }} <b>{{ tab.count }}</b>
+              </button>
+            </div>
+            <div class="skx-toolbar__right">
+              <span class="skx-toolbar__count">
+                {{ t('skinSwap.filter.grouped', { count: groups.length, chromas: chromaCount }) }}
+              </span>
+              <NInput v-model:value="skinQuery" size="tiny" clearable :placeholder="t('skinSwap.filter.searchSkin')" class="skx-toolbar__search" />
+            </div>
+          </div>
+
+          <NSpin class="skx-main__spin" :show="loadingSkins" size="small">
+            <NScrollbar class="skx-main__scroll">
+              <div v-if="!selectedChampion" class="sk-empty-big">
+                <div class="sk-empty-big__icon">✦</div>
+                <div class="sk-empty-big__title">{{ t('skinSwap.emptyStageTitle') }}</div>
+                <div class="sk-empty-big__sub">{{ t('skinSwap.emptyStageSub') }}</div>
+              </div>
+              <div v-else-if="visibleGroups.length" ref="gridRef" class="skx-grid">
+                <div
+                  v-for="group in visibleGroups"
+                  :key="group.main.id"
+                  class="sk-grid-card"
+                  :class="gridCardClass(group)"
+                  :title="skinLabel(group.main)"
+                  @click="pickSkin(group.main.id)"
+                  @dblclick.stop="applySkin(group.main.id)"
+                >
+                  <div class="skx-card__media">
+                    <img
+                      v-if="skinImgVisible(group.main)"
+                      :key="skinImgSrc(group.main)"
+                      class="skx-card__img"
+                      :src="skinImgSrc(group.main)"
+                      :alt="skinLabel(group.main)"
+                      loading="lazy"
+                      decoding="async"
+                      @error="onGridImgError(group.main)"
+                    />
+                    <span v-else class="skx-card__fallback">{{ t('skinSwap.noPreview') }}</span>
+                    <div class="skx-card__shade"></div>
+                    <button
+                      v-if="group.chromas.length"
+                      type="button"
+                      class="skx-card__chroma-badge"
+                      :class="{ 'is-open': expandedGroups.has(String(group.main.id)) }"
+                      :title="t('skinSwap.grid.chromaBadge', { count: group.chromas.length })"
+                      @click.stop="toggleChromaExpand(group.main.id)"
+                      @dblclick.stop
+                    >
+                      <span class="skx-card__chroma-badge-dot"></span>+{{ group.chromas.length }}
+                    </button>
+                    <span
+                      v-if="!group.main.hit"
+                      class="skx-card__dot skx-card__dot--miss"
+                      :title="t('skinSwap.stage.missingPack')"
+                    ></span>
+                    <span
+                      v-if="group.main.chroma && group.main.chromaColor"
+                      class="skx-card__dot skx-card__dot--chroma"
+                      :style="{ background: group.main.chromaColor }"
+                    ></span>
+                  </div>
+                  <div class="skx-card__meta">
+                    <span class="skx-card__name">{{ skinLabel(group.main) }}</span>
+                    <span
+                      v-if="group.main.chromaColor"
+                      class="skx-card__meta-dot"
+                      :style="{ background: group.main.chromaColor }"
+                    ></span>
+                    <NTag v-if="isGroupApplied(group)" size="tiny" type="success" :bordered="false">
+                      {{ t('skinSwap.stage.applied') }}
+                    </NTag>
+                    <NTag v-else size="tiny" :type="group.main.hit ? 'default' : 'warning'" :bordered="false">
+                      {{ group.main.hit ? t('skinSwap.stage.local') : t('skinSwap.stage.missingPack') }}
+                    </NTag>
+                  </div>
+                  <div v-if="expandedGroups.has(String(group.main.id)) && group.chromas.length" class="skx-card__chromas">
+                    <button
+                      v-for="item in [group.main, ...group.chromas]"
+                      :key="item.id"
+                      type="button"
+                      class="skx-card__swatch"
+                      :class="{ 'is-on': item.id === currentSkin?.id }"
+                      :style="item.chromaColor ? { '--sw': item.chromaColor } : undefined"
+                      :title="item.chroma ? skinLabel(item) : t('skinSwap.stage.baseColor')"
+                      @click.stop="pickSkin(item.id)"
+                    >
+                      <span class="skx-card__swatch-fill" :class="{ 'is-base': !item.chromaColor }"></span>
+                    </button>
+                  </div>
+                </div>
+                <div v-if="!visibleGroups.length" class="skx-grid__empty">{{ t('skinSwap.filter.noMatch') }}</div>
+              </div>
+              <div v-else class="sk-empty sk-empty--pad">{{ t('skinSwap.noSkinsForChampion') }}</div>
+            </NScrollbar>
+          </NSpin>
         </section>
 
-        <section class="sk-card sk-skins-card">
-          <div class="sk-card__head">
-            <div class="sk-card__heading">
-              <div class="sk-card__title">{{ t('skinSwap.skinsCard') }}</div>
-              <div class="sk-card__subtitle">{{ t('skinSwap.skinsSubtitle') }}</div>
-            </div>
-            <div class="sk-legend" :title="t('skinSwap.skinsLegend')">{{ t('skinSwap.skinsLegend') }}</div>
-          </div>
-
-          <div v-if="selectedChampion" class="sk-hero">
-            <img
-              v-if="champIconVisible(selectedChampion)"
-              :key="champIconSrc(selectedChampion)"
-              class="sk-hero__icon"
-              :src="champIconSrc(selectedChampion)"
-              :alt="selectedChampion.name"
-              @error="onChampIconError(selectedChampion)"
-            />
-            <span v-else class="sk-hero__icon sk-hero__icon--fallback">{{ selectedChampion.name.slice(0, 1) }}</span>
-            <div class="sk-hero__text">
-              <div class="sk-hero__name">{{ selectedChampion.name }}</div>
-              <div class="sk-hero__sub">
-                {{ t('skinSwap.heroSub', { title: selectedChampion.title, count: skins.length }) }}
-              </div>
-            </div>
-          </div>
-
-          <NSpin class="sk-skins-spin" :show="loadingSkins" size="small">
-            <div v-if="!selectedChampion" class="sk-empty-big">
-              <div class="sk-empty-big__icon">✦</div>
-              <div class="sk-empty-big__title">{{ t('skinSwap.emptyStageTitle') }}</div>
-              <div class="sk-empty-big__sub">{{ t('skinSwap.emptyStageSub') }}</div>
-            </div>
-            <template v-else-if="currentSkin">
-              <div class="sk-stage">
+        <aside class="skx__right">
+          <div class="skx-right__head">{{ t('skinSwap.browse.previewTitle') }}</div>
+          <NScrollbar class="skx-right__scroll">
+            <template v-if="currentSkin">
+              <div class="skx-preview__media">
                 <img
                   v-if="stageImg.visible"
                   :key="stageImg.src"
-                  class="sk-stage__img"
+                  class="skx-preview__img"
                   :src="stageImg.src"
                   :alt="skinLabel(currentSkin)"
                   decoding="async"
                   @error="onStageImageError"
                 />
-                <div
-                  v-else-if="currentSkin"
-                  class="sk-stage__img sk-stage__img--fallback"
-                ></div>
-                <div class="sk-stage__shade"></div>
-                <div class="sk-stage__meta">
-                  <div class="sk-stage__title">
-                    <span
-                      v-if="currentSkin.chroma && currentSkin.chromaColor"
-                      class="sk-stage__dot"
-                      :style="{ background: currentSkin.chromaColor }"
-                    ></span>
-                    {{ skinLabel(currentSkin) }}
-                  </div>
-                  <div class="sk-stage__sub">
-                    {{ currentSkin.name }}{{ currentSkin.chroma ? ` · ${stageChromaLabel}` : '' }}
-                    <NTag size="tiny" :type="currentSkin.hit ? 'success' : 'warning'" :bordered="false">
-                      {{ currentSkin.hit ? t('skinSwap.stage.local') : t('skinSwap.stage.missingPack') }}
-                    </NTag>
-                    <NTag v-if="isApplied(currentSkin.id)" size="tiny" type="primary" :bordered="false">
-                      {{ t('skinSwap.stage.applied') }}
-                    </NTag>
-                  </div>
+                <span v-else class="skx-preview__fallback">{{ t('skinSwap.noPreview') }}</span>
+              </div>
+              <div class="skx-preview__body">
+                <div class="skx-preview__name">
+                  <span
+                    v-if="currentSkin.chroma && currentSkin.chromaColor"
+                    class="skx-preview__dot"
+                    :style="{ background: currentSkin.chromaColor }"
+                  ></span>
+                  {{ skinLabel(currentSkin) }}
                 </div>
-                <div class="sk-stage__actions">
+                <div class="skx-preview__tags">
+                  <NTag size="tiny" :type="currentSkin.hit ? 'success' : 'warning'" :bordered="false">
+                    {{ currentSkin.hit ? t('skinSwap.stage.local') : t('skinSwap.stage.missingPack') }}
+                  </NTag>
+                  <NTag v-if="isApplied(currentSkin.id)" size="tiny" type="primary" :bordered="false">
+                    {{ t('skinSwap.stage.applied') }}
+                  </NTag>
+                  <NTag v-if="busy && deployingSkinId === currentSkin.id" size="tiny" type="info" :bordered="false">
+                    {{ t('skinSwap.stage.deploying') }}
+                  </NTag>
+                </div>
+
+                <div v-if="chromaItems.length > 1" class="skx-preview__section">
+                  <div class="skx-preview__section-title">{{ t('skinSwap.stage.chromaLabel') }}</div>
+                  <button
+                    v-for="item in chromaItems"
+                    :key="Number(item.id)"
+                    type="button"
+                    class="skx-chroma"
+                    :class="{ 'is-on': item.id === currentSkin.id }"
+                    :style="item.chromaColor ? { background: item.chromaColor + '22' } : undefined"
+                    :title="item.chroma ? skinLabel(item) : t('skinSwap.stage.baseColor')"
+                    @click="pickSkin(item.id)"
+                  >
+                    <span
+                      class="skx-chroma__dot"
+                      :style="{ background: item.chromaColor || '#888' }"
+                    ></span>
+                    <span class="skx-chroma__name">{{ item.chroma ? skinLabel(item) : t('skinSwap.stage.baseColor') }}</span>
+                  </button>
+                </div>
+
+                <div class="skx-preview__options">
                   <NCheckbox :checked="autoApply" :title="t('skinSwap.stage.autoApplyHint')" @update:checked="onAutoApplyChange">
                     {{ t('skinSwap.stage.autoApply') }}
                   </NCheckbox>
                   <NCheckbox :checked="state.autoFallback" :title="t('skinSwap.stage.autoFallbackHint')" @update:checked="onAutoFallback">
                     {{ t('skinSwap.stage.autoFallback') }}
                   </NCheckbox>
+                </div>
+
+                <div class="skx-preview__actions">
                   <NButton
                     type="primary"
                     size="small"
@@ -200,113 +312,15 @@
                           : t('skinSwap.stage.apply')
                     }}
                   </NButton>
-                </div>
-              </div>
-
-              <div v-if="chromaItems.length" class="sk-chroma-row">
-                <span class="sk-chroma-row__label">{{ t('skinSwap.stage.chromaLabel') }}</span>
-                <button
-                  v-for="(item, i) in chromaItems"
-                  :key="Number(i)"
-                  type="button"
-                  class="sk-chroma-swatch"
-                  :class="{ 'is-on': item.id === currentSkin.id }"
-                  :style="item.chromaColor ? { '--sw': item.chromaColor } : undefined"
-                  :title="item.chroma ? skinLabel(item) : t('skinSwap.stage.baseColor')"
-                  @click="pickSkin(item.id)"
-                >
-                  <span class="sk-chroma-swatch__fill" :class="{ 'is-base': !item.chromaColor }"></span>
-                </button>
-              </div>
-
-              <div class="sk-filter-bar">
-                <div class="sk-filter-bar__left">
-                  <NButton
-                    v-for="tab in filterTabs"
-                    :key="tab.key"
-                    size="tiny"
-                    :type="skinFilter === tab.key ? 'primary' : 'default'"
-                    :secondary="skinFilter !== tab.key"
-                    @click="skinFilter = tab.key"
-                  >
-                    {{ tab.label }} <b>{{ tab.count }}</b>
+                  <NButton size="small" quaternary :disabled="busy || (!state.hookRunning && !state.appliedSkinId)" @click="onUnapply">
+                    {{ t('skinSwap.unapply') }}
                   </NButton>
                 </div>
-                <div class="sk-filter-bar__right">
-                  <span class="sk-filter-bar__count">
-                    {{ t('skinSwap.filter.grouped', { count: groups.length, chromas: chromaCount }) }}
-                  </span>
-                  <NInput v-model:value="skinQuery" size="tiny" clearable :placeholder="t('skinSwap.filter.searchSkin')" class="sk-filter-bar__search" />
-                </div>
-              </div>
-
-              <div ref="gridRef" class="sk-grid">
-                <div
-                  v-for="group in visibleGroups"
-                  :key="group.main.id"
-                  class="sk-grid-card"
-                  :class="gridCardClass(group)"
-                  :title="skinLabel(group.main)"
-                  @click="pickSkin(group.main.id)"
-                  @dblclick.stop="applySkin(group.main.id)"
-                >
-                  <div class="sk-grid-card__media">
-                    <img
-                      v-if="skinImgVisible(group.main)"
-                      :key="skinImgSrc(group.main)"
-                      class="sk-grid-card__img"
-                      :src="skinImgSrc(group.main)"
-                      :alt="skinLabel(group.main)"
-                      loading="lazy"
-                      decoding="async"
-                      @error="onGridImgError(group.main)"
-                    />
-                    <span v-else class="sk-grid-card__fallback">{{ t('skinSwap.noPreview') }}</span>
-                    <div class="sk-grid-card__shade"></div>
-                    <button
-                      v-if="group.chromas.length"
-                      type="button"
-                      class="sk-grid-card__chroma-badge"
-                      :class="{ 'is-open': expandedGroups.has(String(group.main.id)) }"
-                      :title="t('skinSwap.grid.chromaBadge', { count: group.chromas.length })"
-                      @click.stop="toggleChromaExpand(group.main.id)"
-                      @dblclick.stop
-                    >
-                      <span class="sk-grid-card__chroma-badge-dot"></span>+{{ group.chromas.length }}
-                    </button>
-                    <span
-                      v-if="!group.main.hit"
-                      class="sk-grid-card__dot sk-grid-card__dot--miss"
-                      :title="t('skinSwap.stage.missingPack')"
-                    ></span>
-                    <span
-                      v-if="group.main.chroma && group.main.chromaColor"
-                      class="sk-grid-card__dot sk-grid-card__dot--chroma"
-                      :style="{ background: group.main.chromaColor }"
-                    ></span>
-                    <div class="sk-grid-card__name">{{ skinLabel(group.main) }}</div>
-                  </div>
-                  <div v-if="expandedGroups.has(String(group.main.id)) && group.chromas.length" class="sk-grid-card__chromas">
-                    <button
-                      v-for="item in [group.main, ...group.chromas]"
-                      :key="item.id"
-                      type="button"
-                      class="sk-grid-card__swatch"
-                      :class="{ 'is-on': item.id === currentSkin?.id }"
-                      :style="item.chromaColor ? { '--sw': item.chromaColor } : undefined"
-                      :title="item.chroma ? skinLabel(item) : t('skinSwap.stage.baseColor')"
-                      @click.stop="pickSkin(item.id)"
-                    >
-                      <span class="sk-grid-card__swatch-fill" :class="{ 'is-base': !item.chromaColor }"></span>
-                    </button>
-                  </div>
-                </div>
-                <div v-if="!visibleGroups.length" class="sk-grid__empty">{{ t('skinSwap.filter.noMatch') }}</div>
               </div>
             </template>
-            <div v-else class="sk-empty">{{ t('skinSwap.noSkinsForChampion') }}</div>
-          </NSpin>
-        </section>
+            <div v-else class="sk-empty sk-empty--pad">{{ t('skinSwap.browse.noSelection') }}</div>
+          </NScrollbar>
+        </aside>
       </div>
 
       <div class="sk-bottom">
@@ -592,15 +606,6 @@ const orderedChampions = computed(() => {
   ]
 })
 
-const championCountText = computed(() => {
-  const total = champions.value.length
-  const shown = filteredChampions.value.length
-  if (!total) return t('skinSwap.loadingChampions')
-  return shown === total
-    ? t('skinSwap.championCountAll', { count: total })
-    : t('skinSwap.championCountMatched', { shown, total })
-})
-
 const groups = computed<SkinGroup[]>(() => {
   const mains: SkinGroup[] = []
   const byId = new Map<string, SkinGroup>()
@@ -721,7 +726,6 @@ const lineOrder = computed(() => {
 })
 
 const logText = computed(() => logs.value.length ? logs.value.join('\n') : t('skinSwap.noLogs'))
-const stageChromaLabel = computed(() => t('skinSwap.stage.chromaLabel'))
 
 // ---------- 预览图：本地缓存代理优先，远程 URL 兜底一次，再失败显示占位 ----------
 
@@ -1328,461 +1332,312 @@ onUnmounted(() => {
   padding: 4px 10px;
   border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.1));
   border-radius: 999px;
-  background: var(--bg-color-2, rgba(255, 255, 255, 0.03));
   font-size: 12px;
   color: var(--text-color-2, #aaa);
-}
-
-.sk-chip b {
-  color: var(--text-color-1, #eee);
 }
 
 .sk-chip__dot {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: #888;
+  background: var(--text-color-4, #555);
+}
+
+.sk-chip.is-on {
+  color: var(--text-color-1, #eee);
+  border-color: rgba(82, 196, 26, 0.5);
 }
 
 .sk-chip.is-on .sk-chip__dot {
   background: #52c41a;
-  box-shadow: 0 0 6px rgba(82, 196, 26, 0.6);
 }
 
-.sk-layout {
-  display: grid;
-  grid-template-columns: 260px minmax(0, 1fr);
-  gap: 12px;
-  align-items: start;
+/* ================= 三栏浏览区（小鲸鱼布局） ================= */
+
+.skx {
+  display: flex;
   flex: none;
-  min-height: 0;
+  gap: 0;
+  height: clamp(460px, calc(100vh - 340px), 780px);
+  border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.08));
+  border-radius: 12px;
+  background: var(--bg-color-2, rgba(255, 255, 255, 0.02));
+  overflow: hidden;
 }
 
-.sk-bottom {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
-  gap: 12px;
-  align-items: start;
-  flex: none;
-}
+/* ---- 左：英雄列表 ---- */
 
-.sk-card {
-  box-sizing: border-box;
+.skx__left {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  min-width: 0;
+  flex: none;
+  width: 232px;
   min-height: 0;
-  padding: 12px;
-  border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.08));
-  border-radius: 10px;
-  background: var(--bg-color-2, rgba(255, 255, 255, 0.03));
+  border-right: 1px solid var(--divider-color, rgba(255, 255, 255, 0.08));
 }
 
-.sk-card__head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 10px;
+.skx-left__search {
   flex: none;
+  padding: 10px 10px 6px;
 }
 
-.sk-card__heading {
-  min-width: 0;
-}
-
-.sk-card__title {
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.sk-card__subtitle {
-  margin-top: 3px;
-  font-size: 11px;
-  line-height: 1.5;
-  color: var(--text-color-3, #888);
-}
-
-.sk-card__actions {
+.skx-left__roles {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  justify-content: flex-end;
+  gap: 4px;
+  flex: none;
+  padding: 0 10px 8px;
 }
 
-.sk-legend {
-  max-width: 260px;
-  font-size: 11px;
-  line-height: 1.4;
-  text-align: right;
-  color: var(--text-color-3, #888);
-}
-
-.sk-champions-card {
-  height: min(660px, 68vh);
-  min-height: 440px;
-}
-
-.sk-champ-search {
-  position: relative;
-  flex: 0 0 150px;
-}
-
-.sk-search-clear {
-  position: absolute;
-  top: 2px;
-  right: 4px;
-  z-index: 2;
-  width: 18px;
-  height: 22px;
-  border: none;
+.skx-role {
+  padding: 2px 8px;
+  border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.12));
+  border-radius: 999px;
   background: transparent;
-  color: var(--text-color-3, #888);
+  color: var(--text-color-2, #aaa);
+  font-size: 11px;
   cursor: pointer;
-  line-height: 1;
 }
 
-.sk-role-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  flex: none;
+.skx-role.is-on {
+  border-color: #4098fc;
+  background: rgba(64, 152, 252, 0.14);
+  color: #5aabff;
 }
 
-.sk-champion-list {
+.skx-left__list {
   flex: 1;
   min-height: 0;
 }
 
-.sk-champ-group {
-  padding: 6px 8px 4px;
-  font-size: 10px;
-  color: var(--text-color-3, #888);
-}
-
-.sk-champ {
-  box-sizing: border-box;
+.skx-champ {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
   width: 100%;
-  padding: 5px 7px;
+  padding: 6px 10px;
   border: none;
-  border-radius: 6px;
   background: transparent;
-  color: inherit;
-  font: inherit;
+  color: var(--text-color-2, #bbb);
   font-size: 12px;
   text-align: left;
   cursor: pointer;
 }
 
-.sk-champ:hover {
-  background: var(--hover-color, rgba(255, 255, 255, 0.07));
+.skx-champ:hover {
+  background: rgba(128, 128, 128, 0.1);
 }
 
-.sk-champ.is-active {
-  background: rgba(248, 63, 111, 0.16);
-  color: #f83f6f;
+.skx-champ.is-active {
+  background: rgba(64, 152, 252, 0.14);
+  color: var(--text-color-1, #eee);
 }
 
-.sk-champ.is-follow .sk-champ__name::after {
-  content: '●';
-  margin-left: 4px;
-  font-size: 8px;
-  color: #52c41a;
+.skx-champ__follow {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: #52c41a;
 }
 
-.sk-champ__icon {
+.skx-champ__icon {
   width: 30px;
   height: 30px;
   flex: none;
-  border-radius: 4px;
+  border-radius: 6px;
   object-fit: cover;
-  background: linear-gradient(110deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.12));
 }
 
-.sk-champ__icon--fallback {
-  display: inline-flex;
+.skx-champ__icon--fallback {
+  display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--text-color-3, #888);
+  background: rgba(128, 128, 128, 0.18);
   font-size: 13px;
 }
 
-.sk-champ__text {
+.skx-champ__text {
   display: flex;
-  flex: 1;
   flex-direction: column;
   min-width: 0;
+  flex: 1;
 }
 
-.sk-champ__name,
-.sk-champ__title {
+.skx-champ__name {
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: inherit;
 }
 
-.sk-champ__title {
+.skx-champ__title {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-size: 10px;
   color: var(--text-color-3, #888);
 }
 
-.sk-champ__count {
+.skx-champ__count {
   flex: none;
-  font-size: 11px;
-  opacity: 0.6;
+  font-size: 10px;
+  color: var(--text-color-3, #888);
 }
 
-.sk-skins-card {
-  height: min(660px, 68vh);
-  min-height: 460px;
-}
+/* ---- 中：皮肤网格 ---- */
 
-.sk-skins-spin {
-  flex: 1;
-  min-height: 0;
-}
-
-.sk-skins-card :deep(.n-spin-container),
-.sk-skins-card :deep(.n-spin-content) {
+.skx__main {
   display: flex;
   flex-direction: column;
-  height: 100%;
+  flex: 1;
+  min-width: 0;
   min-height: 0;
 }
 
-.sk-hero {
+.skx-topbar {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex: none;
+  padding: 8px 14px;
+  border-bottom: 1px solid var(--divider-color, rgba(255, 255, 255, 0.08));
+  font-size: 12px;
+  color: var(--text-color-2, #aaa);
 }
 
-.sk-hero__icon {
-  width: 40px;
-  height: 40px;
-  flex: none;
-  border-radius: 6px;
-  object-fit: cover;
-  background: linear-gradient(110deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.12));
-}
-
-.sk-hero__icon--fallback {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--text-color-3, #888);
-  font-size: 16px;
-}
-
-.sk-hero__name {
-  font-size: 14px;
-  font-weight: 600;
-}
-
-.sk-hero__sub {
-  font-size: 11px;
+.skx-topbar__label {
   color: var(--text-color-3, #888);
 }
 
-.sk-stage {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  max-height: 220px;
-  flex: none;
+.skx-topbar__name {
+  font-size: 13px;
+  color: var(--text-color-1, #eee);
+}
+
+.skx-topbar__sub {
   overflow: hidden;
-  border-radius: 10px;
-  background: linear-gradient(135deg, rgba(248, 63, 111, 0.18), rgba(0, 0, 0, 0.35));
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-.sk-stage__img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.skx-topbar__spacer {
+  flex: 1;
 }
 
-/* 图源加载失败/无图时的占位底，替代裂图 */
-.sk-stage__img--fallback {
-  background:
-    radial-gradient(circle at 30% 30%, rgba(0, 0, 0, 0.06) 0 12px, transparent 13px) 0 0 / 48px 48px repeat,
-    repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.04) 0 8px, rgba(0, 0, 0, 0.07) 8px 16px),
-    var(--n-color-target, #eef2f7);
-}
-
-.sk-stage__shade {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.88) 0%, rgba(0, 0, 0, 0.25) 48%, transparent 100%);
-}
-
-.sk-stage__meta {
-  position: absolute;
-  left: 16px;
-  right: 16px;
-  bottom: 14px;
-}
-
-.sk-stage__title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 18px;
-  font-weight: 700;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
-}
-
-.sk-stage__dot {
-  display: inline-block;
-  width: 12px;
-  height: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  border-radius: 50%;
-}
-
-.sk-stage__sub {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-top: 6px;
-  font-size: 11px;
-  color: rgba(255, 255, 255, 0.8);
-}
-
-.sk-stage__actions {
-  position: absolute;
-  right: 14px;
-  bottom: 14px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  max-width: 62%;
-}
-
-.sk-chroma-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  flex: none;
-}
-
-.sk-chroma-row__label {
-  font-size: 11px;
-  color: var(--text-color-3, #888);
-}
-
-.sk-chroma-swatch {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 25px;
-  height: 25px;
-  padding: 2px;
-  border: 1px solid transparent;
-  border-radius: 50%;
-  background: transparent;
-  cursor: pointer;
-}
-
-.sk-chroma-swatch.is-on {
-  border-color: #f83f6f;
-}
-
-.sk-chroma-swatch__fill {
-  display: block;
-  width: 17px;
-  height: 17px;
-  border-radius: 50%;
-  background: var(--sw, transparent);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
-}
-
-.sk-chroma-swatch__fill.is-base {
-  background: linear-gradient(135deg, #f83f6f, #6c5ce7);
-}
-
-.sk-filter-bar {
+.skx-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
   gap: 8px;
   flex: none;
+  padding: 6px 14px;
 }
 
-.sk-filter-bar__left,
-.sk-filter-bar__right {
+.skx-toolbar__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.skx-tab {
+  padding: 3px 10px;
+  border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.12));
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-color-2, #aaa);
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.skx-tab.is-on {
+  border-color: #4098fc;
+  background: rgba(64, 152, 252, 0.14);
+  color: #5aabff;
+}
+
+.skx-toolbar__right {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
+  gap: 8px;
+  min-width: 0;
 }
 
-.sk-filter-bar__count {
+.skx-toolbar__count {
   font-size: 11px;
   color: var(--text-color-3, #888);
+  white-space: nowrap;
 }
 
-.sk-filter-bar__search {
-  width: 150px;
+.skx-toolbar__search {
+  width: 160px;
 }
 
-/* ---------- 皮肤网格（小鲸鱼视觉方案） ---------- */
+.skx-main__spin {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
 
-.sk-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-  gap: 10px;
-  align-content: start;
+.skx-main__spin :deep(.n-spin-content) {
+  display: flex;
+  flex-direction: column;
   flex: 1;
   min-height: 0;
-  overflow-y: auto;
-  padding: 2px 2px 8px;
 }
 
-.sk-grid__empty {
-  display: flex;
-  align-items: center;
+.skx-main__scroll {
+  flex: 1;
+  min-height: 0;
+}
+
+.skx-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 14px;
+  align-content: start;
+  padding: 8px 14px 16px;
+}
+
+.skx-grid__empty {
+  grid-column: 1 / -1;
   padding: 14px 4px;
   font-size: 12px;
   color: var(--text-color-3, #888);
 }
 
+/* 卡片：小鲸鱼样式 —— 圆角大卡 + 16:9 图 + 图下名称行 */
 .sk-grid-card {
   position: relative;
   box-sizing: border-box;
-  overflow: hidden;
-  border: 1px solid transparent;
-  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.1));
+  border-radius: 14px;
   background: var(--bg-color-3, rgba(255, 255, 255, 0.04));
   cursor: pointer;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
 }
 
 .sk-grid-card:hover {
-  z-index: 1;
-  transform: scale(1.03);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-}
-
-.sk-grid-card.is-miss {
-  border-color: rgba(250, 173, 20, 0.75);
+  transform: translateY(-2px);
+  border-color: var(--divider-color, rgba(255, 255, 255, 0.25));
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
 }
 
 .sk-grid-card.is-active {
+  border-color: transparent;
   box-shadow: 0 0 0 2px #4098fc;
 }
 
 /* 已部署绿 ring 优先于预选中蓝 ring */
 .sk-grid-card.is-applied {
+  border-color: transparent;
   box-shadow: 0 0 0 2px #52c41a;
 }
 
@@ -1790,29 +1645,28 @@ onUnmounted(() => {
   opacity: 0.65;
 }
 
-.sk-grid-card__media {
+.skx-card__media {
   position: relative;
   width: 100%;
-  aspect-ratio: 16 / 9;
+  /* padding-top 占位画 16:9，不依赖 aspect-ratio（部分环境 aspect-ratio 不生效会塌成一条线） */
+  padding-top: 56.25%;
+  border-radius: 10px;
   overflow: hidden;
-  /* 加载占位浅灰渐变，避免白块闪烁 */
   background: linear-gradient(110deg, rgba(255, 255, 255, 0.05) 30%, rgba(255, 255, 255, 0.12) 50%, rgba(255, 255, 255, 0.05) 70%);
 }
 
-.sk-grid-card__img {
+.skx-card__img {
   position: absolute;
   inset: 0;
-  z-index: 1;
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
 }
 
-.sk-grid-card__fallback {
+.skx-card__fallback {
   position: absolute;
   inset: 0;
-  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1821,32 +1675,16 @@ onUnmounted(() => {
   filter: grayscale(1);
 }
 
-.sk-grid-card__shade {
+.skx-card__shade {
   position: absolute;
   inset: 0;
-  z-index: 2;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.85) 0%, rgba(0, 0, 0, 0.2) 45%, transparent 70%);
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.45) 0%, transparent 40%);
 }
 
-.sk-grid-card__name {
-  position: absolute;
-  right: 8px;
-  bottom: 6px;
-  left: 8px;
-  z-index: 3;
-  overflow: hidden;
-  font-size: 12px;
-  color: #fff;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
-}
-
-.sk-grid-card__chroma-badge {
+.skx-card__chroma-badge {
   position: absolute;
   top: 6px;
   left: 6px;
-  z-index: 3;
   display: inline-flex;
   align-items: center;
   gap: 4px;
@@ -1856,87 +1694,255 @@ onUnmounted(() => {
   background: rgba(108, 92, 231, 0.85);
   color: #fff;
   font-size: 10px;
-  line-height: 1.5;
   cursor: pointer;
 }
 
-.sk-grid-card__chroma-badge.is-open {
-  background: rgba(108, 92, 231, 1);
-}
-
-.sk-grid-card__chroma-badge-dot {
-  width: 7px;
-  height: 7px;
+.skx-card__chroma-badge-dot {
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #f83f6f, #6c5ce7);
+  background: conic-gradient(#e5484d, #f5a623, #ffd60a, #4cc38a, #0091ff, #8e4ec6, #e5484d);
 }
 
-.sk-grid-card__dot {
+.skx-card__dot {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 3;
-  width: 10px;
-  height: 10px;
+  top: 6px;
+  right: 6px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
-  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
 }
 
-.sk-grid-card__dot--miss {
+.skx-card__dot--miss {
   background: #faad14;
 }
 
-.sk-grid-card__dot--chroma {
-  right: 24px;
+.skx-card__dot--chroma {
+  background: #6c5ce7;
 }
 
-.sk-grid-card__chromas {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  padding: 6px 8px;
-}
-
-.sk-grid-card__swatch {
+.skx-card__meta {
   display: flex;
   align-items: center;
-  justify-content: center;
-  width: 20px;
-  height: 20px;
-  padding: 1px;
-  border: 1px solid transparent;
+  gap: 5px;
+  min-width: 0;
+  padding: 6px 8px 8px;
+}
+
+.skx-card__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  color: var(--text-color-1, #eee);
+}
+
+.skx-card__meta-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
-  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+}
+
+.skx-card__chromas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 0 8px 8px;
+}
+
+.skx-card__swatch {
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: none;
   cursor: pointer;
 }
 
-.sk-grid-card__swatch.is-on {
-  border-color: #f83f6f;
+.skx-card__swatch.is-on {
+  border-color: #4098fc;
 }
 
-.sk-grid-card__swatch-fill {
+.skx-card__swatch-fill {
   display: block;
-  width: 14px;
-  height: 14px;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
   background: var(--sw, transparent);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.25);
+  border: 1px solid rgba(255, 255, 255, 0.2);
 }
 
-.sk-grid-card__swatch-fill.is-base {
-  background: linear-gradient(135deg, #f83f6f, #6c5ce7);
+.skx-card__swatch-fill.is-base {
+  background: conic-gradient(#e5484d, #f5a623, #ffd60a, #4cc38a, #0091ff, #8e4ec6, #e5484d);
 }
+
+/* ---- 右：应用预览 ---- */
+
+.skx__right {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: 300px;
+  min-height: 0;
+  border-left: 1px solid var(--divider-color, rgba(255, 255, 255, 0.08));
+}
+
+.skx-right__head {
+  flex: none;
+  padding: 10px 12px 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-color-2, #bbb);
+}
+
+.skx-right__scroll {
+  flex: 1;
+  min-height: 0;
+}
+
+.skx-preview__media {
+  position: relative;
+  width: calc(100% - 20px);
+  margin: 0 10px;
+  padding-top: 56.25%;
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.skx-preview__img {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.skx-preview__fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--text-color-3, #888);
+}
+
+.skx-preview__body {
+  padding: 10px 12px 14px;
+}
+
+.skx-preview__name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-color-1, #eee);
+}
+
+.skx-preview__dot {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.skx-preview__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+.skx-preview__section {
+  margin-top: 10px;
+}
+
+.skx-preview__section-title {
+  font-size: 11px;
+  color: var(--text-color-3, #888);
+  margin-bottom: 5px;
+}
+
+.skx-chroma {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  margin-bottom: 4px;
+  padding: 5px 8px;
+  border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.1));
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text-color-2, #bbb);
+  font-size: 11px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.skx-chroma:hover {
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.skx-chroma.is-on {
+  border-color: #4098fc;
+  color: var(--text-color-1, #eee);
+}
+
+.skx-chroma__dot {
+  flex: none;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+}
+
+.skx-chroma__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.skx-preview__options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-top: 12px;
+  font-size: 12px;
+}
+
+.skx-preview__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+/* ================= 通用空态 / 底部功能卡 ================= */
 
 .sk-empty {
-  padding: 14px 4px;
-  text-align: center;
+  padding: 12px;
   font-size: 12px;
   line-height: 1.6;
   color: var(--text-color-3, #888);
 }
 
 .sk-empty--hint {
-  text-align: left;
+  font-size: 11px;
+}
+
+.sk-empty--pad {
+  padding: 20px 16px;
 }
 
 .sk-empty-big {
@@ -1945,35 +1951,82 @@ onUnmounted(() => {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 260px;
-  text-align: center;
+  height: 100%;
+  min-height: 300px;
 }
 
 .sk-empty-big__icon {
-  font-size: 32px;
-  color: #f83f6f;
+  font-size: 26px;
+  color: var(--text-color-4, #555);
 }
 
 .sk-empty-big__title {
   font-size: 14px;
-  font-weight: 600;
+  color: var(--text-color-2, #aaa);
 }
 
 .sk-empty-big__sub {
-  max-width: 420px;
   font-size: 12px;
-  line-height: 1.6;
   color: var(--text-color-3, #888);
 }
 
-/* ---------- 来源 / 日志 ---------- */
+.sk-bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 12px;
+  flex: none;
+}
+
+.sk-card {
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.08));
+  border-radius: 12px;
+  background: var(--bg-color-2, rgba(255, 255, 255, 0.02));
+  min-width: 0;
+}
+
+.sk-clean-card {
+  flex: none;
+}
+
+.sk-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.sk-card__title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.sk-card__subtitle {
+  margin-top: 2px;
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-color-3, #888);
+}
+
+.sk-clean-card__warn {
+  color: #faad14;
+}
+
+.sk-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  justify-content: flex-end;
+}
 
 .sk-line-row {
   display: flex;
-  align-items: center;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
-  flex: none;
+  margin: 6px 0;
   font-size: 12px;
 }
 
@@ -1983,33 +2036,32 @@ onUnmounted(() => {
 
 .sk-line-chip {
   padding: 2px 10px;
-  border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.1));
+  border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.14));
   border-radius: 999px;
   background: transparent;
   color: var(--text-color-2, #aaa);
   font-size: 11px;
-  line-height: 1.6;
   cursor: pointer;
 }
 
 .sk-line-chip.is-on {
   border-color: #4098fc;
-  background: rgba(64, 152, 252, 0.12);
-  color: #4098fc;
+  background: rgba(64, 152, 252, 0.14);
+  color: #5aabff;
 }
 
 .sk-line-chip:disabled {
-  opacity: 0.5;
+  opacity: 0.45;
   cursor: not-allowed;
 }
 
 .sk-line-row__order {
   overflow: hidden;
-  max-width: 220px;
-  font-size: 10px;
-  color: var(--text-color-3, #888);
-  text-overflow: ellipsis;
   white-space: nowrap;
+  text-overflow: ellipsis;
+  max-width: 280px;
+  font-size: 11px;
+  color: var(--text-color-3, #888);
 }
 
 .sk-line-row__net {
@@ -2018,12 +2070,13 @@ onUnmounted(() => {
   gap: 6px;
   margin-left: auto;
   font-size: 11px;
-  color: var(--text-color-3, #888);
+  color: var(--text-color-2, #aaa);
+  white-space: nowrap;
 }
 
 .sk-source-current {
-  flex: none;
   font-size: 12px;
+  margin-top: 4px;
 }
 
 .sk-source-current.is-ok {
@@ -2035,36 +2088,32 @@ onUnmounted(() => {
 }
 
 .sk-source-stats {
-  flex: none;
   font-size: 11px;
   color: var(--text-color-3, #888);
+  margin-top: 2px;
 }
 
 .sk-source-body {
+  margin-top: 8px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .sk-source-list__group {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  width: 100%;
 }
 
 .sk-source__path {
-  display: inline-block;
-  max-width: 320px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  vertical-align: middle;
+  word-break: break-all;
+  font-size: 11px;
 }
 
 .sk-source__hit {
-  margin-left: 8px;
   font-size: 11px;
+  margin-left: 6px;
 }
 
 .sk-source__hit.is-ok {
@@ -2076,80 +2125,61 @@ onUnmounted(() => {
 }
 
 .sk-source__type {
-  margin-left: 8px;
-  font-size: 11px;
+  font-size: 10px;
   color: var(--text-color-3, #888);
+  margin-left: 6px;
 }
 
-.sk-source-actions,
-.sk-manual-row {
+.sk-source-actions {
   display: flex;
-  align-items: center;
   gap: 8px;
-}
-
-.sk-manual-row .n-input {
-  flex: 1;
-  min-width: 0;
 }
 
 .sk-zip-row {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
   gap: 8px;
-  padding: 6px 8px;
-  border-radius: 6px;
-  background: rgba(250, 173, 20, 0.08);
   font-size: 11px;
-  line-height: 1.5;
+  color: var(--text-color-2, #aaa);
 }
 
-.sk-log-card {
-  min-height: 0;
+.sk-zip-row span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.sk-manual-row {
+  display: flex;
+  gap: 8px;
 }
 
 .sk-log {
-  box-sizing: border-box;
-  height: 180px;
   margin: 0;
-  padding: 8px 10px;
-  border-radius: 6px;
+  max-height: 180px;
   overflow-y: auto;
-  background: var(--bg-color, #1b1c22);
-  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-family: var(--font-family-mono, Menlo, Consolas, monospace);
   font-size: 11px;
-  line-height: 1.5;
+  line-height: 1.6;
   white-space: pre-wrap;
   word-break: break-all;
   color: var(--text-color-2, #aaa);
 }
 
-/* ---------- 残留清理 ---------- */
-
-.sk-clean-card__warn {
-  color: #ff7d75;
-}
-
 .sk-clean-groups {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 8px;
 }
 
 .sk-clean-group {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  min-width: 0;
+  gap: 2px;
   padding: 8px 10px;
   border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.08));
   border-radius: 8px;
-  font-size: 12px;
-}
-
-.sk-clean-group b {
-  color: var(--text-color-1, #eee);
+  min-width: 0;
 }
 
 .sk-clean-group__meta {
@@ -2158,25 +2188,24 @@ onUnmounted(() => {
 }
 
 .sk-clean-group__hint {
-  font-size: 10px;
+  font-size: 11px;
   color: #faad14;
 }
 
 .sk-clean-group__preview {
   overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-size: 10px;
   color: var(--text-color-3, #888);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .sk-clean-result {
+  margin-top: 8px;
   padding: 8px 10px;
-  border: 1px solid rgba(82, 196, 26, 0.35);
   border-radius: 8px;
   background: rgba(82, 196, 26, 0.08);
   font-size: 12px;
-  line-height: 1.6;
 }
 
 .sk-clean-result__main {
@@ -2185,31 +2214,7 @@ onUnmounted(() => {
 
 .sk-clean-result__failed {
   margin-top: 4px;
-  color: #faad14;
-  font-size: 11px;
+  color: #ff7875;
   word-break: break-all;
-}
-
-@media (max-width: 1000px) {
-  .sk-layout,
-  .sk-bottom {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .sk-champions-card {
-    height: 340px;
-    min-height: 340px;
-  }
-
-  .sk-stage__actions {
-    position: static;
-    max-width: none;
-    justify-content: flex-start;
-    margin-top: 8px;
-  }
-
-  .sk-stage__meta {
-    bottom: 48px;
-  }
 }
 </style>

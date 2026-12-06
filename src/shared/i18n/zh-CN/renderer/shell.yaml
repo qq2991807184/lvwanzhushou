@@ -318,6 +318,10 @@ skinSwap:
   skinsLegend: '「使用这张」写入客户端当前槽位，进游戏直接可见；炫彩按父皮肤归组'
   loadingSkins: 皮肤列表加载中…
   noSkinsForChampion: 该英雄在索引里没有皮肤
+  browse:
+    heroLabel: 当前选中
+    noSelection: 从左边选一个英雄
+    previewTitle: 应用预览
   heroSub: '{{title}} · {{count}}个皮肤'
   emptyStageTitle: 左边选一个英雄
   emptyStageSub: 这里会显示他的全部皮肤。开了选人联动后，客户端选中英雄会自动跳过来。

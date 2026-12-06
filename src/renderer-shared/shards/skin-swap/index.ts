@@ -53,9 +53,13 @@ export class SkinSwapRenderer implements IAkariShardInitDispose {
     return normalizeState(await this._ipc.call(SKIN_SWAP_MAIN_NAMESPACE, 'getState'))
   }
 
-  async applySkin(skinId: number): Promise<ApplyResult> {
+  async applySkin(
+    skinId: number,
+    targetSkinId = 0,
+    options?: { remember?: boolean }
+  ): Promise<ApplyResult> {
     return normalizeApplyResult(
-      await this._ipc.call(SKIN_SWAP_MAIN_NAMESPACE, 'applySkin', skinId)
+      await this._ipc.call(SKIN_SWAP_MAIN_NAMESPACE, 'applySkin', skinId, targetSkinId, options)
     )
   }
 
