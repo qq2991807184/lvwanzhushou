@@ -3,6 +3,7 @@
   <AutomationPlan />
   <SkinPickerPanel v-if="windowStore.settings.showSkinSelector && lcs.isConnected" />
   <ChampSelectOperations />
+  <HksTierPanel v-if="lcs.isConnected" />
 </template>
 
 <script setup lang="ts">
@@ -13,6 +14,7 @@ import {
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'
 import { useSecondaryWindowStore } from '@renderer-shared/shards/window-manager/store'
 
+import HksTierPanel from './champ-select-tier/HksTierPanel.vue'
 import ChampionBenchPanel from './champion-bench/ChampionBenchPanel.vue'
 import SkinPickerPanel from './skin-picker/SkinPickerPanel.vue'
 

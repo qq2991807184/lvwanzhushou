@@ -113,3 +113,11 @@ activity:
       title: Auto Champion Swap
       willAccept: Will Accept
       willDecline: Will Decline
+
+  hks:
+    title: HKS Champ Select Tiers
+    sync: Sync builds
+    bench: Bench
+    empty: No tier data yet
+    officialBuilds: Official builds
+    lastSync: Last synced {{time}}

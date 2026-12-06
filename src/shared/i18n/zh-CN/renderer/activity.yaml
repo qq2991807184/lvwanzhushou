@@ -110,3 +110,11 @@ activity:
       title: 自动交换
       willAccept: 将自动接受交换
       willDecline: 将自动拒绝交换
+
+  hks:
+    title: 海斗选人评级
+    sync: 同步构筑库
+    bench: 候补
+    empty: 暂无评级数据
+    officialBuilds: 官方构筑
+    lastSync: 上次同步 {{time}}
