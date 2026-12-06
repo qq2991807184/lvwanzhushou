@@ -1,5 +1,6 @@
 import { IAkariShardInitDispose, Shard } from '@shared/akari-shard'
 
+import { AkariProtocolMain } from '../akari-protocol'
 import { AkariIpcMain } from '../ipc'
 import { AkariLogger, LoggerFactoryMain } from '../logger-factory'
 import { MobxUtilsMain } from '../mobx-utils'
@@ -7,6 +8,7 @@ import { HKS_MAIN_NAMESPACE, type HksMainContext } from './context'
 import { HksIpcHandlers } from './ipc-handlers'
 import { HksMainState } from './state'
 import { HksTierService } from './data-loader'
+import { createHksDataDomainHandler, createHksWebDomainHandler } from './web-server'
 
 @Shard(HksMain.id)
 export class HksMain implements IAkariShardInitDispose {
@@ -22,7 +24,8 @@ export class HksMain implements IAkariShardInitDispose {
   constructor(
     loggerFactory: LoggerFactoryMain,
     private readonly _mobxUtils: MobxUtilsMain,
-    private readonly _ipc: AkariIpcMain
+    private readonly _ipc: AkariIpcMain,
+    private readonly _protocol: AkariProtocolMain
   ) {
     this._logger = loggerFactory.create(HksMain.id)
     this._context = {
@@ -51,9 +54,22 @@ export class HksMain implements IAkariShardInitDispose {
 
     this._setupStateSync()
     this._ipcHandlers.register()
+    this._setupWebProtocol()
   }
 
   async onDispose() {}
+
+  private _setupWebProtocol() {
+    try {
+      this._protocol.registerDomain('hksweb', createHksWebDomainHandler())
+      this._protocol.registerDomain('hks', createHksDataDomainHandler())
+    } catch (e) {
+      this._logger.warn({
+        message: `海斗 web 协议注册失败：${e instanceof Error ? e.message : String(e)}`,
+        namespace: HksMain.id
+      })
+    }
+  }
 
   private _setupStateSync() {
     this._mobxUtils.propSync(HksMain.id, 'state', this.state, [

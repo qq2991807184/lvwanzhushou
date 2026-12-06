@@ -21,18 +21,6 @@ export class HksIpcHandlers {
       return this._tierService.getLocalCounts()
     })
 
-    ipc.onCall(namespace, 'getHeroList', async () => {
-      return this._tierService.getHeroList()
-    })
-
-    ipc.onCall(namespace, 'getHeroGuide', async (_, heroName: string) => {
-      return this._tierService.getHeroGuide(heroName)
-    })
-
-    ipc.onCall(namespace, 'getAugmentsBundle', async () => {
-      return this._tierService.getAugmentsBundle()
-    })
-
     ipc.onCall(namespace, 'syncCloudData', async () => {
       if (this._state.syncing) {
         return this._state.lastSync ?? { savedAt: '', officialCount: 0, approvedCount: 0, message: '正在同步中' }

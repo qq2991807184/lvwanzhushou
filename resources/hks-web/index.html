@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>海斗小助手</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="window-frame">
+    <div id="app" class="app-shell">
+      <div class="loading">正在加载海斗小助手...</div>
+    </div>
+
+    <div id="skill-modal" class="modal hidden">
+      <div class="modal-mask"></div>
+      <div class="modal-panel">
+        <div class="modal-header">
+          <div class="modal-title">技能详情</div>
+          <button class="modal-close" id="skill-close">×</button>
+        </div>
+        <div id="skill-content" class="modal-content"></div>
+      </div>
+    </div>
+  </div>
+  <script src="./app.js"></script>
+</body>
+</html>
