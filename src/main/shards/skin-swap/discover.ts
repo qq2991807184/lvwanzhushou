@@ -1,5 +1,5 @@
 // py 版 skin_discover 的 JS 等价实现：固定候选/浅扫/抽样验证 + 四级源单包下载 + zip 兜底。
-import { unzipSync } from 'fflate'
+import { Unzip, UnzipInflate, UnzipPassThrough } from 'fflate'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -565,20 +565,70 @@ export async function useZip(
   }
   log?.(`解压 ${file} -> ${dataRoot}（首次可能需要数分钟，磁盘需 ≥10GB 余量）`)
   try {
-    const files = unzipSync(new Uint8Array(fs.readFileSync(file)))
-    for (const [entry, data] of Object.entries(files)) {
-      const normalized = entry.replace(/\\/g, '/').replace(/^\/+/, '')
-      const target = path.resolve(dataRoot, ...normalized.split('/').filter(Boolean))
-      if (!target.startsWith(path.resolve(dataRoot))) {
-        continue
-      }
-      if (normalized.endsWith('/')) {
-        fs.mkdirSync(target, { recursive: true })
-        continue
-      }
-      fs.mkdirSync(path.dirname(target), { recursive: true })
-      fs.writeFileSync(target, Buffer.from(data))
-    }
+    const dataRootResolved = path.resolve(dataRoot) + path.sep
+    let entryCount = 0
+    // fflate 流式解压：逐 entry 写盘，内存只占单个数据块。
+    // 整包 unzipSync 会把整个 zip 全量读进内存，大包（数 GB 级）会撑爆内存，必须流式。
+    await new Promise<void>((resolve, reject) => {
+      const pendingWrites: fs.WriteStream[] = []
+      const unzipper = new Unzip((entry) => {
+        const normalized = entry.name.replace(/\\/g, '/').replace(/^\/+/, '')
+        const relative = normalized.split('/').filter(Boolean)
+        const target = path.resolve(dataRoot, ...relative)
+        // zip slip 防护：解析结果必须仍在 dataRoot 内（带分隔符，防同级前缀目录绕过）
+        // 目录 entry 与越界 entry 不调用 start()，fflate 即不会为其解压数据
+        if (!target.startsWith(dataRootResolved)) return
+        if (normalized.endsWith('/')) {
+          fs.mkdirSync(target, { recursive: true })
+          return
+        }
+        fs.mkdirSync(path.dirname(target), { recursive: true })
+        const out = fs.createWriteStream(target)
+        pendingWrites.push(out)
+        // 注意 fflate 的 AsyncFlateStreamHandler 是 (err, data, final) 三参数签名，
+        // 数据在第二位；把数据误当首位会导致文件落盘 0 字节
+        entry.ondata = (err, data, final) => {
+          if (err) {
+            out.destroy(err)
+            return
+          }
+          if (data && data.length > 0) {
+            out.write(Buffer.from(data.buffer, data.byteOffset, data.byteLength))
+          }
+          if (final) {
+            out.end()
+            entryCount += 1
+            if (entryCount % 500 === 0) log?.(`已解压 ${entryCount} 个文件…`)
+          }
+        }
+        entry.start()
+      })
+      unzipper.register(UnzipInflate)
+      // store（无压缩）模式的文件（图片等）需要 UnzipPassThrough，否则 start() 会抛错
+      unzipper.register(UnzipPassThrough)
+
+      const input = fs.createReadStream(file)
+      input
+        .on('data', (chunk: Buffer) => {
+          // Buffer 是 Uint8Array 的子类，直接按视图传递避免额外拷贝
+          unzipper.push(new Uint8Array(chunk.buffer as ArrayBuffer, chunk.byteOffset, chunk.byteLength))
+        })
+        .on('end', () => {
+          try {
+            // final=true：fflate 同步流走完全部数据，所有 ondata 已同步执行完
+            unzipper.push(new Uint8Array(0), true)
+          } catch (error) {
+            reject(error)
+            return
+          }
+          // 等全部写盘流 flush 完成，避免返回后文件未落全
+          Promise.all(pendingWrites.map((stream) => new Promise<void>((done) => stream.on('close', done))))
+            .then(() => resolve())
+            .catch(reject)
+        })
+        .on('error', reject)
+    })
+    log?.(`解压完成，共 ${entryCount} 个文件`)
     const candidates = [
       path.join(dataRoot, 'LeagueSkins-main', 'skins'),
       path.join(dataRoot, 'skins'),
