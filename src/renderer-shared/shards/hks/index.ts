@@ -55,4 +55,14 @@ export class HksRenderer implements IAkariShardInitDispose {
       store.syncing = false
     }
   }
+
+  /** 当前选人状态（海斗页面进入时判断是否打开对应英雄玩法页） */
+  async getChampSelectInfo(): Promise<{
+    inChampSelect: boolean
+    supportedMode: boolean
+    heroName?: string
+    championId?: number
+  }> {
+    return this._context.ipc.call(HKS_MAIN_NAMESPACE, 'getChampSelect')
+  }
 }

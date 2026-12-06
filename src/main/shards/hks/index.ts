@@ -39,9 +39,15 @@ export class HksMain implements IAkariShardInitDispose {
       mobxUtils: this._mobxUtils,
       ipc: this._ipc
     }
-    this._ipcHandlers = new HksIpcHandlers(this._context, this.tierService, this.state, async () => {
-      await this._manualSync?.(true)
-    })
+    this._ipcHandlers = new HksIpcHandlers(
+      this._context,
+      this.tierService,
+      this.state,
+      async () => {
+        await this._manualSync?.(true)
+      },
+      () => this._getChampSelectInfo()
+    )
   }
 
   async onInit() {

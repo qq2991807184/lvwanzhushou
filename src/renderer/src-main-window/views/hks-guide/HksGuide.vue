@@ -5,22 +5,56 @@
       <span>{{ t('hksGuide.loading') }}</span>
     </div>
     <iframe
+      ref="frameRef"
       class="hks-guide__frame"
       src="akari://hksweb/index.html"
       :class="{ 'hks-guide__frame--visible': loaded }"
-      @load="loaded = true"
+      @load="onFrameLoad"
     ></iframe>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onActivated, ref } from 'vue'
 import { NSpin } from 'naive-ui'
 import { useTranslation } from 'i18next-vue'
+import { useInstance } from '@renderer-shared/shards'
+import { HksRenderer } from '@renderer-shared/shards/hks'
 
 const { t } = useTranslation()
+const hksRenderer = useInstance(HksRenderer)!
 
 const loaded = ref(false)
+const frameRef = ref<HTMLIFrameElement | null>(null)
+
+/**
+ * 选人联动（被动式）：仅当用户主动点进海斗页且正处于大乱斗选人阶段时，
+ * 通知内嵌页打开对应英雄玩法页。不做定时轮询自动跳转，避免与
+ * Akari 自身的对局页自动切换冲突。
+ */
+async function openHeroIfInChampSelect() {
+  try {
+    const info = await hksRenderer.getChampSelectInfo()
+    const name = info.heroName?.trim()
+    if (!info.inChampSelect || !info.supportedMode || !name) return
+    frameRef.value?.contentWindow?.postMessage(
+      { type: 'lvwan-open-hero', heroName: name },
+      'akari://hksweb'
+    )
+  } catch (e) {
+    // LCU 未连接等场景静默忽略
+  }
+}
+
+function onFrameLoad() {
+  loaded.value = true
+  // 首次加载完成时补查一次（页面可能在选人过程中被打开）
+  openHeroIfInChampSelect()
+}
+
+onActivated(() => {
+  openHeroIfInChampSelect()
+})
 </script>
 
 <style scoped>

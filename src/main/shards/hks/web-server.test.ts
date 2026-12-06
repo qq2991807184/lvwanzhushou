@@ -94,11 +94,12 @@ describe('createHksWebDomainHandler', () => {
     expect(res2.status).toBe(403)
   })
 
-  test('index.html 注入选人联动轮询脚本', async () => {
+  test('index.html 注入选人联动 message 监听（被动模式，无自动轮询）', async () => {
     const res = await handler('index.html', new Request('akari://hksweb/index.html'), CTX)
     const html = await res.text()
-    expect(html).toContain('/api/hks/champ-select')
+    expect(html).toContain('lvwan-open-hero')
     expect(html).toContain('openHero')
+    expect(html).not.toContain('setInterval')
   })
 
   test('styles.css 含浮动按钮栈隐藏规则', async () => {

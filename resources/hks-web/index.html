@@ -25,26 +25,15 @@
   </div>
   <script src="./app.js"></script>
   <script>
-    // LvWan：选人联动轮询（不启用原版 embedded UI，仅复用其 openHero/getHero 全局函数）
+    // LvWan：选人联动（被动模式，不自动轮询跳转，避免与 Akari 对局页自动跳转冲突）。
+    // 外层在用户点进海斗页且处于大乱斗选人阶段时 postMessage 通知，这里打开对应英雄玩法页。
     (function () {
-      var lastKey = "";
-      var timer = setInterval(async function () {
-        try {
-          var res = await fetch("/api/hks/champ-select", { cache: "no-store" });
-          var payload = await res.json();
-          var data = (payload && payload.data) || {};
-          if (!payload || !payload.ok || !data.inChampSelect || data.supportedMode !== true) {
-            lastKey = "";
-            return;
-          }
-          var name = String(data.heroName || "").trim();
-          if (!name || typeof getHero !== "function" || !getHero(name)) return;
-          var key = (data.championId || 0) + ":" + name;
-          if (key === lastKey) return;
-          lastKey = key;
-          if (typeof openHero === "function") openHero(name, "builds", { pushHistory: false });
-        } catch (_) {}
-      }, 2500);
+      window.addEventListener("message", function (event) {
+        if (!event.data || event.data.type !== "lvwan-open-hero") return;
+        var name = String(event.data.heroName || "").trim();
+        if (!name || typeof getHero !== "function" || !getHero(name)) return;
+        if (typeof openHero === "function") openHero(name, "builds", { pushHistory: false });
+      });
     })();
   </script>
 </body>

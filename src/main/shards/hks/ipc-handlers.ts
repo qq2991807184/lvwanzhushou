@@ -7,7 +7,13 @@ export class HksIpcHandlers {
     private readonly _context: HksMainContext,
     private readonly _tierService: HksTierService,
     private readonly _state: HksMainState,
-    private readonly _sync: () => Promise<void>
+    private readonly _sync: () => Promise<void>,
+    private readonly _getChampSelect: () => Promise<{
+      inChampSelect: boolean
+      supportedMode: boolean
+      heroName?: string
+      championId?: number
+    }>
   ) {}
 
   register() {
@@ -19,6 +25,10 @@ export class HksIpcHandlers {
 
     ipc.onCall(namespace, 'getLocalCounts', async () => {
       return this._tierService.getLocalCounts()
+    })
+
+    ipc.onCall(namespace, 'getChampSelect', async () => {
+      return this._getChampSelect()
     })
 
     ipc.onCall(namespace, 'syncCloudData', async () => {
