@@ -4,14 +4,14 @@ toolkit:
       unsupportedCurrentPlatform: 不支持当前平台
       supportedButRequiresElevation: 支持当前平台，但需要管理员权限
     leagueClient:
-      title: League Client
+      title: 英雄联盟客户端
       disconnect:
         label: 断开连接
-        description: 断开 $t(common:appName) 与 League Client 的连接
+        description: 断开 $t(common:appName) 与英雄联盟客户端的连接
         button: 断开
       quitClient:
         label: 关闭客户端进程
-        description: 关闭 League Client
+        description: 关闭英雄联盟客户端
         button: 关闭 Client 进程
         dialog:
           title: 退出客户端进程
@@ -42,7 +42,7 @@ toolkit:
         setToWritable: 已解除游戏设置锁定
         failedToSet: 切换锁定状态失败 {{reason}}
     leagueClientUx:
-      title: League Client UX
+      title: 英雄联盟客户端 UX
       fixWindowMethodAOptions:
         label: 调整窗口大小
         labelAdminRequired: 调整窗口大小 (需要管理员权限)
@@ -566,5 +566,14 @@ toolkit:
       friendSince: 成为好友时间
   loot:
     title: 战利品工具
+    titleInDevelopment: （开发中）战利品工具
+    target: 目标
+    actions: 操作
+    openChests: 开启宝箱
+    disenchantChampions: 分解英雄
+    disenchantSkins: 分解皮肤
+    execute: 执行
+    cancel: 取消
+    refresh: 刷新
     refreshSuccess: 已刷新
     refreshFailed: 拉取失败 {{reason}}

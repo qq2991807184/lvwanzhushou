@@ -567,5 +567,14 @@ toolkit:
       friendSince: Friend Since
   loot:
     title: Loot Tools
+    titleInDevelopment: (Under Development) Loot Tools
+    target: Target
+    actions: Actions
+    openChests: Open Chests
+    disenchantChampions: Disenchant Champions
+    disenchantSkins: Disenchant Skins
+    execute: Execute
+    cancel: Cancel
+    refresh: Refresh
     refreshSuccess: Refreshed
     refreshFailed: Failed to fetch {{reason}}

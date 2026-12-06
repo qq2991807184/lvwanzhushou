@@ -368,11 +368,11 @@ settings:
   debug:
     title: 调试
     electron:
-      title: Akari's Electron
+      title: 绿玩助手的 Electron
       devTools:
         label: 开发者工具
-        description: Toggle DevTools
-        button: Toggle DevTools
+        description: 打开或关闭开发者工具
+        button: 切换开发者工具
       reload:
         label: 页面重载
         description: 刷新 $t(common:appName) 用户界面
@@ -498,9 +498,9 @@ settings:
     actions:
       github: GitHub
     stats:
-      stars: GitHub Stars
-      version: Version
-      license: License
+      stars: GitHub 星标
+      version: 版本
+      license: 许可协议
       loading: 加载中
       unknown: 未知
       rabiTag: 内测版

@@ -2,17 +2,19 @@
   <div class="h-full w-full">
     <NScrollbar class="relative h-full max-w-full">
       <div class="mx-auto max-w-[800px] p-6">
-        <SettingsSection :title="`(UNDER DEVELOPMENT) ${t('toolkit.loot.title')}`">
-          <SettingsRow label="Target" :label-width="260" align="start">
+        <SettingsSection :title="t('toolkit.loot.titleInDevelopment')">
+          <SettingsRow :label="t('toolkit.loot.target')" :label-width="260" align="start">
             <NRadioGroup :disabled="isLoading || !lcs.isConnected" v-model:value="target">
               <div class="flex flex-wrap justify-end gap-x-3 gap-y-1">
-                <NRadio value="open-chests-1">Open Chests</NRadio>
-                <NRadio value="disenchant-champions">Disenchant Champions</NRadio>
-                <NRadio value="disenchant-skins">Disenchant Skins</NRadio>
+                <NRadio value="open-chests-1">{{ t('toolkit.loot.openChests') }}</NRadio>
+                <NRadio value="disenchant-champions">{{
+                  t('toolkit.loot.disenchantChampions')
+                }}</NRadio>
+                <NRadio value="disenchant-skins">{{ t('toolkit.loot.disenchantSkins') }}</NRadio>
               </div>
             </NRadioGroup>
           </SettingsRow>
-          <SettingsRow label="Actions" :label-width="260">
+          <SettingsRow :label="t('toolkit.loot.actions')" :label-width="260">
             <div class="flex flex-wrap justify-end gap-1">
               <NButton
                 :disabled="isLoading || !lcs.isConnected"
@@ -21,7 +23,7 @@
                 secondary
                 @click="craft"
               >
-                Execute
+                {{ t('toolkit.loot.execute') }}
               </NButton>
               <NButton
                 v-show="isCrafting"
@@ -30,7 +32,7 @@
                 secondary
                 @click="isCrafting = false"
               >
-                Cancel
+                {{ t('toolkit.loot.cancel') }}
               </NButton>
               <NButton
                 :disabled="isLoading || !lcs.isConnected"
@@ -38,7 +40,7 @@
                 secondary
                 @click="updatePlayerLootMap(true)"
               >
-                Refresh
+                {{ t('toolkit.loot.refresh') }}
               </NButton>
             </div>
           </SettingsRow>
