@@ -24,5 +24,28 @@
     </div>
   </div>
   <script src="./app.js"></script>
+  <script>
+    // LvWan：选人联动轮询（不启用原版 embedded UI，仅复用其 openHero/getHero 全局函数）
+    (function () {
+      var lastKey = "";
+      var timer = setInterval(async function () {
+        try {
+          var res = await fetch("/api/hks/champ-select", { cache: "no-store" });
+          var payload = await res.json();
+          var data = (payload && payload.data) || {};
+          if (!payload || !payload.ok || !data.inChampSelect || data.supportedMode !== true) {
+            lastKey = "";
+            return;
+          }
+          var name = String(data.heroName || "").trim();
+          if (!name || typeof getHero !== "function" || !getHero(name)) return;
+          var key = (data.championId || 0) + ":" + name;
+          if (key === lastKey) return;
+          lastKey = key;
+          if (typeof openHero === "function") openHero(name, "builds", { pushHistory: false });
+        } catch (_) {}
+      }, 2500);
+    })();
+  </script>
 </body>
 </html>

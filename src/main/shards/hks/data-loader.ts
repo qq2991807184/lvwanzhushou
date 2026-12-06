@@ -68,6 +68,12 @@ export class HksTierService {
     return this._runtime ? buildFinalTierMap(this._runtime) : {}
   }
 
+  /** championId → 海斗英雄名（称号，如"黑暗之女"），无映射返回空串 */
+  getHeroNameByChampionId(championId: number): string {
+    if (!this._runtime) this.reload()
+    return (championId && this._runtime?.championIdToName[championId]) || ''
+  }
+
   getLocalCounts(): { officialCount: number; approvedCount: number } {
     const admin = _readJson(_resolveDataFile('cloud_admin_combination_doc.json'))
     const approved = _readJson(_resolveDataFile('cloud_approved_usercreate_doc.json'))

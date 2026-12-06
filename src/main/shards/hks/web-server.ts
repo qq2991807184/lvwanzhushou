@@ -41,22 +41,56 @@ function readResponse(file: string): Response {
   }
 }
 
+/** 选人联动状态（由 HksMain 基于 LCU 同步状态提供） */
+export interface HksChampSelectInfo {
+  inChampSelect: boolean
+  supportedMode: boolean
+  heroName?: string
+  championId?: number
+}
+
+export interface HksWebHandlerOptions {
+  getChampSelect?: () => Promise<HksChampSelectInfo>
+}
+
+function jsonResponse(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json; charset=utf-8' }
+  })
+}
+
 /**
  * 原版海斗 web 应用（resources/hks-web）+ 数据文件（resources/hks-data）
  * 通过单一 akari 协议 domain `hksweb` 暴露（domain 即 URL 的 host 段）：
  *   akari://hksweb/index.html           → 海斗页面入口
  *   akari://hksweb/hks/data/<name>.json → 数据文件
+ *   akari://hksweb/api/hks/champ-select → 选人联动状态（轮询用）
  *
  * 页面 origin 是 akari://hksweb：
  * - 相对引用 ./app.js ./styles.css 解析为 akari://hksweb/app.js → hks-web 目录
  * - 原版代码绝对 fetch /hks/data/*.json → akari://hksweb/hks/data/... → hks-data 目录
- * - /api/* 等其余路径在 hks-web 目录下不存在 → 404，由原版代码静默处理
+ * - 其余 /api/* 仅支持 champ-select 与 save-cloud-data，其它 404 静默
  */
-export function createHksWebDomainHandler(): AkariProtocolDomainHandler {
+export function createHksWebDomainHandler(options: HksWebHandlerOptions = {}): AkariProtocolDomainHandler {
   return async (rawUri: string) => {
     // 原版代码 fetch 会带缓存参数（?_hks_ts=...），必须先剥掉查询串
     const queryIndex = rawUri.indexOf('?')
     const uri = queryIndex === -1 ? rawUri : rawUri.slice(0, queryIndex)
+
+    if (uri === 'api/hks/champ-select') {
+      if (!options.getChampSelect) return jsonResponse({ ok: false })
+      try {
+        return jsonResponse({ ok: true, data: await options.getChampSelect() })
+      } catch (e) {
+        // LCU 未连接、接口临时不可用都返回 ok:false，由页面静默处理
+        return jsonResponse({ ok: false })
+      }
+    }
+
+    if (uri === 'api/hks/save-cloud-data') {
+      return jsonResponse({ ok: false, message: '本地版不支持云端保存，数据保存在当前客户端' })
+    }
 
     if (uri.startsWith('hks/data/')) {
       const file = safeJoin(resolveResource('hks-data', ''), uri.slice('hks/data/'.length))

@@ -6078,3 +6078,8 @@ html[data-theme="light"] .official-hero-page .assistant-wx-tab.active,
   margin-left: auto !important;
   margin-right: auto !important;
 }
+
+/* === LvWan：隐藏右侧浮动按钮栈（分享/模拟器/免广告/我的） === */
+.floating-stack {
+  display: none !important;
+}

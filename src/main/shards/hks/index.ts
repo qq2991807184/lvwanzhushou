@@ -2,6 +2,7 @@ import { IAkariShardInitDispose, Shard } from '@shared/akari-shard'
 
 import { AkariProtocolMain } from '../akari-protocol'
 import { AkariIpcMain } from '../ipc'
+import { LeagueClientMain } from '../league-client'
 import { AkariLogger, LoggerFactoryMain } from '../logger-factory'
 import { MobxUtilsMain } from '../mobx-utils'
 import { HKS_MAIN_NAMESPACE, type HksMainContext } from './context'
@@ -25,7 +26,8 @@ export class HksMain implements IAkariShardInitDispose {
     loggerFactory: LoggerFactoryMain,
     private readonly _mobxUtils: MobxUtilsMain,
     private readonly _ipc: AkariIpcMain,
-    private readonly _protocol: AkariProtocolMain
+    private readonly _protocol: AkariProtocolMain,
+    private readonly _leagueClient: LeagueClientMain
   ) {
     this._logger = loggerFactory.create(HksMain.id)
     this._context = {
@@ -61,12 +63,37 @@ export class HksMain implements IAkariShardInitDispose {
 
   private _setupWebProtocol() {
     try {
-      this._protocol.registerDomain('hksweb', createHksWebDomainHandler())
+      this._protocol.registerDomain(
+        'hksweb',
+        createHksWebDomainHandler({ getChampSelect: () => this._getChampSelectInfo() })
+      )
     } catch (e) {
       this._logger.warn({
         message: `海斗 web 协议注册失败：${e instanceof Error ? e.message : String(e)}`,
         namespace: HksMain.id
       })
+    }
+  }
+
+  /**
+   * 选人联动信息：基于 LeagueClient 同步状态（不主动请求 LCU）。
+   * 与原版海斗一致，仅在海克斯大乱斗（queueId=450）的英雄选择阶段生效。
+   */
+  private async _getChampSelectInfo() {
+    const data = this._leagueClient.data
+    const session = data.champSelect.session
+    if (data.gameflow.phase !== 'ChampSelect' || !session) {
+      return { inChampSelect: false, supportedMode: false }
+    }
+    const queueId = data.gameflow.session?.gameData?.queue?.id ?? 0
+    const supportedMode = queueId === 450
+    const me = session.myTeam.find((m) => m.cellId === session.localPlayerCellId)
+    const championId = me?.championId ?? 0
+    return {
+      inChampSelect: true,
+      supportedMode,
+      championId,
+      heroName: championId ? this.tierService.getHeroNameByChampionId(championId) : ''
     }
   }
 

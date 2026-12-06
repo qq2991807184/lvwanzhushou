@@ -41,7 +41,7 @@ describe('createHksWebDomainHandler', () => {
     const res = await handler('hks/data/heroes_index.json', new Request('akari://hksweb/hks/data/heroes_index.json'), CTX)
     expect(res.status).toBe(200)
     expect(res.headers.get('Content-Type')).toContain('application/json')
-    const json = await res.json()
+    const json = <any>await res.json()
     expect(json).toBeTruthy()
   })
 
@@ -52,7 +52,7 @@ describe('createHksWebDomainHandler', () => {
       CTX
     )
     expect(res.status).toBe(200)
-    const json = await res.json()
+    const json = <any>await res.json()
     expect(json).toBeTruthy()
   })
 
@@ -67,5 +67,43 @@ describe('createHksWebDomainHandler', () => {
     expect([200, 403]).toContain(res.status)
     const res2 = await handler('../../etc/passwd', new Request('akari://hksweb/../../etc/passwd'), CTX)
     expect(res2.status).toBe(403)
+  })
+
+  test('index.html 注入选人联动轮询脚本', async () => {
+    const res = await handler('index.html', new Request('akari://hksweb/index.html'), CTX)
+    const html = await res.text()
+    expect(html).toContain('/api/hks/champ-select')
+    expect(html).toContain('openHero')
+  })
+
+  test('styles.css 含浮动按钮栈隐藏规则', async () => {
+    const res = await handler('styles.css', new Request('akari://hksweb/styles.css'), CTX)
+    const css = await res.text()
+    expect(css).toMatch(/\.floating-stack\s*\{[^}]*display:\s*none/)
+  })
+
+  test('api/hks/champ-select 返回 provider 状态', async () => {
+    const info = { inChampSelect: true, supportedMode: true, heroName: '黑暗之女', championId: 1 }
+    const h = createHksWebDomainHandler({ getChampSelect: async () => info })
+    const res = await h('api/hks/champ-select?_hks_ts=123', new Request('akari://hksweb/api/hks/champ-select'), CTX)
+    expect(res.status).toBe(200)
+    const json = <any>await res.json()
+    expect(json.ok).toBe(true)
+    expect(json.data.heroName).toBe('黑暗之女')
+  })
+
+  test('api/hks/champ-select 无 provider / provider 抛错 → ok:false', async () => {
+    const res = await handler('api/hks/champ-select', new Request('akari://hksweb/api/hks/champ-select'), CTX)
+    expect((<any>await res.json()).ok).toBe(false)
+
+    const h = createHksWebDomainHandler({ getChampSelect: async () => { throw new Error('lcu down') } })
+    const res2 = await h('api/hks/champ-select', new Request('akari://hksweb/api/hks/champ-select'), CTX)
+    expect((<any>await res2.json()).ok).toBe(false)
+  })
+
+  test('api/hks/save-cloud-data → ok:false（本地版不支持云保存）', async () => {
+    const res = await handler('api/hks/save-cloud-data', new Request('akari://hksweb/api/hks/save-cloud-data', { method: 'POST' }), CTX)
+    expect(res.status).toBe(200)
+    expect((<any>await res.json()).ok).toBe(false)
   })
 })
