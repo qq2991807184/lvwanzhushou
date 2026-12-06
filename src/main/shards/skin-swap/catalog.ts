@@ -1,6 +1,13 @@
 // 移植自 skin-swap-main.js: // src/skin-swap/skin-catalog.ts
+// 对齐 py 版绿玩助手：英雄四合一检索、皮肤中文名/命中状态都在这里算好。
 import fs from 'node:fs'
 import path from 'node:path'
+
+import {
+  SKIN_ROLE_LABELS,
+  type ChampionRecord,
+  type SkinRecord as SharedSkinRecord
+} from '@shared/shards/skin-swap'
 
 import {
   CHAMPION_NAMES_FILENAME,
@@ -8,22 +15,13 @@ import {
   SKIN_NAMES_FILENAME
 } from './context'
 
-export interface SkinRecord {
-  id: number
-  name: string
-  championId: number
-  baseSkinId: number
+export interface SkinRecord extends SharedSkinRecord {
   relativePath: string
-  image: string
   author: string
   version: string
-  chroma: boolean
-  chromaColor: string
 }
 
-export interface SkinCatalogChampion {
-  id: number
-  name: string
+export interface SkinCatalogChampion extends ChampionRecord {
   skins: SkinRecord[]
 }
 
@@ -55,10 +53,42 @@ function toInt(value: unknown): number {
   return Number.isFinite(parsed) ? parsed : 0
 }
 
-export function normalizeRecord(raw: any, fallbackId: number): SkinRecord {
-  return {
+function initialsOf(slug: string): string {
+  const parts = slug
+    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
+    .split(/[^A-Za-z0-9]+/)
+    .filter(Boolean)
+  if (parts.length > 1) {
+    return parts.map((part) => part[0]).join('').toLowerCase()
+  }
+  // 单词 slug 取首尾字母：Yasuo -> ys，与 py 版四合一检索保持一致
+  if (slug.length > 1) {
+    return `${slug[0]}${slug[slug.length - 1]}`.toLowerCase()
+  }
+  return slug.toLowerCase()
+}
+
+function rolesOf(tags: unknown): string[] {
+  if (!Array.isArray(tags)) {
+    return []
+  }
+  return tags
+    .map((tag) => String(tag))
+    .filter((tag): tag is keyof typeof SKIN_ROLE_LABELS =>
+      Object.prototype.hasOwnProperty.call(SKIN_ROLE_LABELS, tag)
+    )
+}
+
+export function normalizeRecord(
+  raw: any,
+  fallbackId: number,
+  nameZh = '',
+  skinRoots: string[] = []
+): SkinRecord {
+  const record: SkinRecord = {
     id: toInt(raw.id ?? fallbackId),
     name: String(raw.name ?? ''),
+    nameZh: String(nameZh || ''),
     championId: toInt(raw.championId),
     baseSkinId: toInt(raw.baseSkinId),
     relativePath: String(raw.relativePath ?? ''),
@@ -66,13 +96,21 @@ export function normalizeRecord(raw: any, fallbackId: number): SkinRecord {
     author: String(raw.author ?? ''),
     version: String(raw.version ?? ''),
     chroma: raw.chroma === true,
-    chromaColor: String(raw.chromaColor ?? '')
+    chromaColor: String(raw.chromaColor ?? ''),
+    hit: false
   }
+  if (record.relativePath) {
+    record.hit = Boolean(locateSkinPackage(record.relativePath, skinRoots))
+  }
+  return record
 }
 
 export function locateSkinPackage(relativePath: string, searchRoots: string[]): string | null {
   for (const root of searchRoots) {
-    const candidate = path.join(root, relativePath)
+    if (!root) {
+      continue
+    }
+    const candidate = path.join(root, ...relativePath.replace(/\\/g, '/').split('/').filter(Boolean))
     if (fs.existsSync(candidate)) {
       return candidate
     }
@@ -80,45 +118,98 @@ export function locateSkinPackage(relativePath: string, searchRoots: string[]): 
   return null
 }
 
+function championInfoFromDdragon(ddragon: any): Map<number, ChampionInfo> {
+  const result = new Map<number, ChampionInfo>()
+  if (!ddragon?.data || !ddragon.version) {
+    return result
+  }
+  for (const [slug, info] of Object.entries(ddragon.data) as [string, any][]) {
+    const numKey = toInt(info.key)
+    if (!numKey || !slug) {
+      continue
+    }
+    result.set(numKey, {
+      // ddragon 汉化包里 name 是称号、title 是本名，这里按共享类型语义归位
+      name: String(info.title ?? ''),
+      title: String(info.name ?? ''),
+      enId: slug,
+      iconUrl: `https://ddragon.leagueoflegends.com/cdn/${ddragon.version}/img/champion/${info.image?.full ?? `${slug}.png`}`
+    })
+  }
+  return result
+}
+
+function championRecordFromRaw(
+  id: number,
+  info: ChampionInfo | undefined,
+  tags: unknown,
+  skins: SkinRecord[]
+): SkinCatalogChampion {
+  const name = info?.name ?? ''
+  const title = info?.title ?? ''
+  const slug = info?.enId ?? ''
+  const initials = initialsOf(slug)
+  return {
+    id,
+    name,
+    title,
+    slug,
+    initials,
+    roles: rolesOf(tags),
+    search: `${name} ${title} ${slug} ${initials}`.toLowerCase(),
+    icon: info?.iconUrl ?? '',
+    skinCount: skins.length,
+    skinIds: skins.map((skin) => skin.id),
+    skins
+  }
+}
+
 export function loadCatalog(
   assetsDirs: string[],
-  _skinRoots: string[],
+  skinRoots: string[],
   fallbackAssetsDir?: string
 ): SkinCatalog {
   const assetsDir = assetsDirs.find((dir) =>
-    fs.existsSync(path.join(dir, SKIN_INDEX_FILENAME))
+    Boolean(dir) && fs.existsSync(path.join(dir, SKIN_INDEX_FILENAME))
   )
+  const ddragonDir = fallbackAssetsDir ?? assetsDir ?? assetsDirs[assetsDirs.length - 1] ?? ''
+  const ddragon = readJson(path.join(ddragonDir, CHAMPION_NAMES_FILENAME))
+  const championInfo = championInfoFromDdragon(ddragon)
   if (!assetsDir) {
-    const fb = fallbackAssetsDir ?? assetsDirs[assetsDirs.length - 1] ?? ''
-    const fbdd = readJson(path.join(fb, CHAMPION_NAMES_FILENAME))
-    const fbInfo = new Map<number, ChampionInfo>()
-    if (fbdd?.data && fbdd.version) {
-      for (const info of Object.values(fbdd.data) as any[]) {
-        const numKey = toInt(info.key)
-        if (numKey && info.id) {
-          fbInfo.set(numKey, {
-            name: info.name ?? '',
-            title: info.title ?? '',
-            enId: info.id,
-            iconUrl: `https://ddragon.leagueoflegends.com/cdn/${fbdd.version}/img/champion/${info.image?.full ?? `${info.id}.png`}`
-          })
-        }
-      }
-    }
     return {
       champions: [],
       bySkin: new Map(),
-      championNames: {},
+      championNames: ddragon?.data ?? {},
       skinNames: {},
-      championInfo: fbInfo
+      championInfo
     }
   }
+
+  const mergeNames = (online: unknown, fallback: unknown): Record<string, string> => ({
+    ...((fallback as Record<string, string>) ?? {}),
+    ...((online as Record<string, string>) ?? {})
+  })
+  const skinNames = mergeNames(
+    readJson(path.join(assetsDir, SKIN_NAMES_FILENAME)),
+    fallbackAssetsDir ? readJson(path.join(fallbackAssetsDir, SKIN_NAMES_FILENAME)) : {}
+  )
+  const championNames = mergeNames(
+    readJson(path.join(assetsDir, CHAMPION_NAMES_FILENAME)),
+    fallbackAssetsDir ? readJson(path.join(fallbackAssetsDir, CHAMPION_NAMES_FILENAME)) : {}
+  )
 
   const payload = readJson(path.join(assetsDir, SKIN_INDEX_FILENAME)) ?? {}
   const bySkin = new Map<number, SkinRecord>()
   const rawBySkin = payload.bySkin ?? {}
   for (const [key, raw] of Object.entries(rawBySkin)) {
-    const record = normalizeRecord(raw, toInt(key))
+    const rawRecord = raw as any
+    const id = toInt(rawRecord?.id ?? key)
+    const record = normalizeRecord(
+      rawRecord,
+      toInt(key),
+      skinNames[String(id)] ?? skinNames[String(toInt(key))] ?? '',
+      skinRoots
+    )
     if (!record.relativePath) {
       continue
     }
@@ -126,6 +217,10 @@ export function loadCatalog(
   }
 
   const champions: SkinCatalogChampion[] = []
+  const ddragonEntries = new Map<string, any>()
+  for (const [slug, info] of Object.entries(ddragon?.data ?? {}) as [string, any][]) {
+    ddragonEntries.set(String(info.key), { ...info, slug })
+  }
   for (const raw of (payload.champions ?? []) as any[]) {
     const id = toInt(raw.id)
     const skins = ((raw.skins ?? []) as any[])
@@ -134,44 +229,16 @@ export function loadCatalog(
     if (!skins.length) {
       continue
     }
-    champions.push({ id, name: String(raw.name ?? ''), skins })
+    const ddragonEntry = ddragonEntries.get(String(id))
+    champions.push(
+      championRecordFromRaw(
+        id,
+        championInfo.get(id),
+        ddragonEntry?.tags ?? raw.tags,
+        skins
+      )
+    )
   }
 
-  const championInfo = new Map<number, ChampionInfo>()
-  const ddragon = readJson(
-    path.join(fallbackAssetsDir ?? assetsDir, CHAMPION_NAMES_FILENAME)
-  )
-  if (ddragon?.data && ddragon.version) {
-    for (const info of Object.values(ddragon.data) as any[]) {
-      const numKey = toInt(info.key)
-      if (!numKey || !info.id) {
-        continue
-      }
-      championInfo.set(numKey, {
-        name: info.name ?? '',
-        title: info.title ?? '',
-        enId: info.id,
-        iconUrl: `https://ddragon.leagueoflegends.com/cdn/${ddragon.version}/img/champion/${info.image?.full ?? `${info.id}.png`}`
-      })
-    }
-  }
-
-  const mergeNames = (online: unknown, fallback: unknown): Record<string, string> => ({
-    ...((fallback as Record<string, string>) ?? {}),
-    ...((online as Record<string, string>) ?? {})
-  })
-
-  return {
-    champions,
-    bySkin,
-    championNames: mergeNames(
-      readJson(path.join(assetsDir, CHAMPION_NAMES_FILENAME)),
-      fallbackAssetsDir ? readJson(path.join(fallbackAssetsDir, CHAMPION_NAMES_FILENAME)) : {}
-    ),
-    skinNames: mergeNames(
-      readJson(path.join(assetsDir, SKIN_NAMES_FILENAME)),
-      fallbackAssetsDir ? readJson(path.join(fallbackAssetsDir, SKIN_NAMES_FILENAME)) : {}
-    ),
-    championInfo
-  }
+  return { champions, bySkin, championNames, skinNames, championInfo }
 }

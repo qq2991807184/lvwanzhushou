@@ -4,6 +4,9 @@ import {
   SKIN_SWAP_RENDERER_NAMESPACE,
   type ApplyResult,
   type GameDirectoryInfo,
+  type SkinDiscoverResult,
+  type SkinNetworkConfig,
+  type SkinRoleOption,
   type SkinSwapStateSnapshot
 } from '@shared/shards/skin-swap'
 
@@ -12,10 +15,14 @@ import {
   normalizeApplyResult,
   normalizeBoolean,
   normalizeChampions,
+  normalizeDiscover,
   normalizeGameDirectoryInfo,
   normalizeLogs,
+  normalizeRoles,
   normalizeSkins,
   normalizeState,
+  normalizeStats,
+  type SkinSwapStats,
   type UiChampion,
   type UiSkin
 } from './types'
@@ -65,6 +72,60 @@ export class SkinSwapRenderer implements IAkariShardInitDispose {
     return normalizeSkins(
       await this._ipc.call(SKIN_SWAP_MAIN_NAMESPACE, 'getSkins', championId)
     )
+  }
+
+  async getRoles(): Promise<SkinRoleOption[]> {
+    return normalizeRoles(await this._ipc.call(SKIN_SWAP_MAIN_NAMESPACE, 'getRoles'))
+  }
+
+  async discover(deep = false): Promise<SkinDiscoverResult> {
+    return normalizeDiscover(
+      await this._ipc.call(SKIN_SWAP_MAIN_NAMESPACE, 'discover', deep)
+    )
+  }
+
+  async setRoots(roots: string[]): Promise<SkinSwapStateSnapshot> {
+    return normalizeState(
+      await this._ipc.call(SKIN_SWAP_MAIN_NAMESPACE, 'setRoots', roots)
+    )
+  }
+
+  async useZip(path: string): Promise<SkinSwapStateSnapshot> {
+    return normalizeState(
+      await this._ipc.call(SKIN_SWAP_MAIN_NAMESPACE, 'useZip', path)
+    )
+  }
+
+  async setNetwork(config: SkinNetworkConfig): Promise<SkinSwapStateSnapshot> {
+    return normalizeState(
+      await this._ipc.call(SKIN_SWAP_MAIN_NAMESPACE, 'setNetwork', config)
+    )
+  }
+
+  async watchToggle(enabled: boolean): Promise<SkinSwapStateSnapshot> {
+    return normalizeState(
+      await this._ipc.call(SKIN_SWAP_MAIN_NAMESPACE, 'watchToggle', enabled)
+    )
+  }
+
+  async setAutoFallback(enabled: boolean): Promise<SkinSwapStateSnapshot> {
+    return normalizeState(
+      await this._ipc.call(SKIN_SWAP_MAIN_NAMESPACE, 'setAutoFallback', enabled)
+    )
+  }
+
+  async setOverlayEnabled(enabled: boolean): Promise<SkinSwapStateSnapshot> {
+    return normalizeState(
+      await this._ipc.call(SKIN_SWAP_MAIN_NAMESPACE, 'setOverlayEnabled', enabled)
+    )
+  }
+
+  async clearLog(): Promise<boolean> {
+    return normalizeBoolean(await this._ipc.call(SKIN_SWAP_MAIN_NAMESPACE, 'clearLog'))
+  }
+
+  async getStats(): Promise<SkinSwapStats> {
+    return normalizeStats(await this._ipc.call(SKIN_SWAP_MAIN_NAMESPACE, 'getStats'))
   }
 
   async detectGameDirectory(): Promise<GameDirectoryInfo> {

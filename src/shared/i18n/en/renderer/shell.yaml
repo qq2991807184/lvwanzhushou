@@ -186,7 +186,7 @@ navigation:
       automation: Automation
       toolkit: Toolkit
       hks: HKS Guide
-      skinSwap: In-Game Skin Swap
+      skinSwap: Skin Engine
       test: Test
     status:
       respawned: Respawned
@@ -269,41 +269,142 @@ hksGuide:
   recommendHeroes: Recommended Champions
   versionChanges: Version Changes
 skinSwap:
-  title: In-Game Skin Swap
-  subtitle: Browse collected champion skins and apply them directly in game
+  title: Skin Engine
+  subtitle: 'Pick a champion → click a thumbnail for the large preview → click "Use this skin" to deploy. Previews prefer local assets, no network needed.'
   enabled: Enabled
   disabled: Disabled
   disabledHint: Skin swapping is disabled, enable it first
   refresh: Refresh
   loadFailed: Failed to load skin-swap data
-  ready: Ready
-  notReady: Not ready
-  gameRunning: Game running
-  gameNotRunning: Game not running
-  counters: Champions {{champions}} · Skins {{skins}} · Skills {{skills}}
+  unsupported: This operation is not supported by the main process yet
+  watchOn: Enable champion sync
+  watchOff: Disable champion sync
+  overlayOn: Enable skin overlay
+  overlayOff: Disable skin overlay
+  overlayHint: A small bar attached to the client during champion select; click a thumbnail to deploy without switching windows
+  unapply: Revert deployment
+  hintIncomplete: 'Incomplete engine, missing: {{files}} — please re-extract the installer'
+  hintGameDir: 'Game directory does not exist: {{dir}} — select the League of Legends install directory in Settings first'
+  hintFallback: 'Auto fallback failed: {{hint}} — pick a skin manually before entering game'
+  chipKernel: Kernel
+  chipApplied: Deployed skin
+  chipWatch: Champion sync
+  kernelDeployed: Deployed
+  kernelNotDeployed: Not deployed
+  kernelThisGame: Active this game
+  kernelGameStarted: Game started
+  kernelDeployedHint: Waiting for the game
+  kernelNotDeployedHint: Automatically started after applying a skin
+  kernelThisGameHint: Hook attached before entering game
+  kernelGameStartedHint: Hook can only be attached before game start; apply again in the next champion select
+  appliedNone: None
+  appliedNoneHint: Pick a skin on the right and click "Use this skin"
+  appliedHint: Written into the currently selected client slot
+  watchOnLabel: Enabled
+  watchOffLabel: Disabled
+  watchOnHint: Jump to the champion selected in the client
+  watchOffHint: Follow client champion selection when enabled
+  watchClientHint: 'Client: {{hint}}'
+  heroesCard: Champions
+  skinsCard: Skins
+  loadingChampions: Loading index…
+  championCountAll: '{{count}} champions'
+  championCountMatched: 'Matched {{shown}} / {{total}}'
+  noChampion: No matching champion
+  noChampionHint: Try the champion name (Yasuo), title (the Unforgiven), or English (yasuo / mf).
+  searchChampion: Search champions
+  searchChampionPlaceholder: Search name / title / yasuo / mf
+  clearSearch: Clear search (Esc)
+  skinsSubtitle: Click a thumbnail for the large preview, then "Use this skin"; double-click deploys directly, ← → switches skins
+  skinsLegend: '"Use this skin" writes into the current client slot and is visible in game; chromas are grouped under their base skin'
+  loadingSkins: Loading skins…
+  noSkinsForChampion: No skins indexed for this champion
+  heroSub: '{{title}} · {{count}} skins'
+  emptyStageTitle: Pick a champion on the left
+  emptyStageSub: All of their skins will appear here. With champion sync on, selecting a champion in the client jumps here automatically.
+  noPreview: No preview
+  roles:
+    all: All
+    Fighter: Fighter
+    Tank: Tank
+    Mage: Mage
+    Assassin: Assassin
+    Marksman: Marksman
+    Support: Support
+  filter:
+    all: All
+    owned: Installed
+    missing: Missing
+    chroma: Chroma
+    grouped: '{{count}} skins · {{chromas}} chromas grouped'
+    searchSkin: Search skins
+    noMatch: No skins match the filter
+  stage:
+    local: Installed
+    missingPack: Missing
+    applied: Deployed
+    autoApply: Use on click
+    autoApplyHint: Deploy immediately when clicking a thumbnail
+    autoFallback: Auto fallback
+    autoFallbackHint: Randomly apply a local skin for champions without a manual pick
+    apply: Use this skin
+    reapply: Redeploy
+    deploying: Deploying…
+    chromaLabel: Colors
+    baseColor: Base
+  source:
+    title: Skin package sources
+    subtitle: Local packages first, download single missing packages only; expand to change directories and lines
+    redetect: Redetect
+    deepScan: Full scan
+    expand: Expand
+    collapse: Collapse
+    configured: '{{count}} skin package directories configured'
+    notConfigured: No skin package directory configured, click "Redetect" to find one
+    autoDownload: Download missing packages automatically
+    autoDownloadHint: When off, only local packages are used and missing ones fail with an error
+    preferredLine: Preferred line
+    lineOrderHint: All lines are tried in this order
+    notDetected: Not detected yet. Detection runs once when the page opens; you can also click "Redetect".
+    hitRate: 'Hit {{hits}}/{{sample}}'
+    hitValid: ' ✓'
+    hitInvalid: (insufficient)
+    typeConfigured: Configured
+    typeCommon: Common path
+    typeScanned: Detected
+    useSelected: Use selected directory
+    zipsFound: 'Archives found: '
+    useZip: Extract and use (needs ≥10GB disk)
+    manualPlaceholder: Specify a skin package directory manually (paste the full path; saved permanently)
+    saveManual: Save and apply
+    stats: '{{skins}} skins indexed · {{owned}} installed · {{roots}} directories'
+  logs: Engine logs
+  logsSubtitle: Every apply / revert / sync step is recorded here
+  noLogs: (No logs yet)
+  clearLogs: Clear
+  applySuccess: Skin applied
+  applyFailed: Failed to apply skin
+  unapplySuccess: Deployment reverted
+  unapplyFailed: Failed to revert deployment
+  applyToast: Deploying skin
+  applyToastHint: Unpack → slot mapping → build overlay → start hook; large packages may take a minute
+  busyHint: Another skin is deploying
+  busyHintSub: Unpack → slot mapping → build overlay → start hook, please wait
+  championFollowed: 'Switched to {{name}}'
+  championFollowedHint: 'Client champion sync: pick a skin below'
   directoryPlaceholder: Enter the LoL client install directory
   detectDirectory: Auto detect
   setDirectory: Set directory
   directoryDetected: Game directory detected
   directorySaved: Game directory updated
   directoryInvalid: Invalid game directory
-  searchChampion: Search champions
   searchSkin: Search skins
-  noChampion: No matching champion
-  noSkin: No matching skin
   allSkins: All skins
   skinCount: '{{count}} skins'
   apply: Apply
   reapply: Reapply
   applied: Applied
-  unapply: Revert
-  applySuccess: Skin applied
-  applyFailed: Failed to apply skin
-  unapplySuccess: Skin reverted
-  unapplyFailed: Failed to revert skin
   toggleUnsupported: The main process does not support toggling yet
-  logs: Logs
-  noLogs: No logs yet
   inGame:
     title: In-Game Skin Swap
     remembered: Remembered skins

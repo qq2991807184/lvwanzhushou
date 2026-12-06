@@ -1,8 +1,10 @@
 import { IAkariShardInitDispose, Shard } from '@shared/akari-shard'
+import type { SkinNetworkConfig } from '@shared/shards/skin-swap'
 import { app } from 'electron'
 import path from 'node:path'
 
 import { AkariIpcMain } from '../ipc'
+import { LeagueClientMain } from '../league-client'
 import { AkariLogger, LoggerFactoryMain } from '../logger-factory'
 import { MobxUtilsMain } from '../mobx-utils'
 import { SkinApplier, resolveDataRoot, resolveEngineRoot } from './applier'
@@ -11,11 +13,13 @@ import {
   SKIN_SWAP_MAIN_NAMESPACE,
   type SkinSwapMainContext
 } from './context'
+import { discover, persistRoots, readConfig, writeConfig } from './discover'
 import { GameDirectoryLoader } from './game-directory'
 import { SkinSwapIpcHandlers } from './ipc-handlers'
 import { killHook } from './modtools'
 import { SkinSwapMainState } from './state'
 import { initWadHashing } from './wad'
+import { SkinSwapWatcher } from './watcher'
 
 @Shard(SkinSwapMain.id)
 export class SkinSwapMain implements IAkariShardInitDispose {
@@ -28,27 +32,51 @@ export class SkinSwapMain implements IAkariShardInitDispose {
   private readonly _ipcHandlers: SkinSwapIpcHandlers
   private readonly _gameDirectory: GameDirectoryLoader
   private readonly _applier: SkinApplier
+  private readonly _watcher: SkinSwapWatcher
+  private readonly _dataRoot: string
   private _catalog: SkinCatalog | null = null
   private _quitHookInstalled = false
 
   constructor(
     loggerFactory: LoggerFactoryMain,
     private readonly _mobxUtils: MobxUtilsMain,
-    private readonly _ipc: AkariIpcMain
+    private readonly _ipc: AkariIpcMain,
+    private readonly _leagueClient: LeagueClientMain
   ) {
     this._logger = loggerFactory.create(SkinSwapMain.id)
     const engineRoot = resolveEngineRoot()
     const dataRoot = resolveDataRoot()
+    this._dataRoot = dataRoot
+    const config = readConfig(dataRoot)
+    const savedRoots = Array.isArray(config.skinRoots)
+      ? config.skinRoots.map((root: unknown) => String(root)).filter(Boolean)
+      : []
+    const defaultRoots = [
+      path.join(dataRoot, 'skins'),
+      ...(engineRoot ? [path.join(engineRoot, 'skins')] : [])
+    ]
+    const savedNetwork = config.network as Partial<SkinNetworkConfig> | undefined
+    const network: SkinNetworkConfig = {
+      enabled: savedNetwork?.enabled === undefined ? true : Boolean(savedNetwork.enabled),
+      preferred: String(savedNetwork?.preferred ?? 'GitCode'),
+      sources: Array.isArray(savedNetwork?.sources)
+        ? savedNetwork.sources.map(String)
+        : ['GitCode', 'gh-proxy', 'ghproxy.net', 'GitHub']
+    }
     const log = (message: string) => {
       this._logger.info(message)
       this.state.appendLog(message)
     }
 
+    this.state.setSkinRoots(savedRoots.length ? savedRoots : defaultRoots)
+    this.state.setNetwork(network)
+    writeConfig(dataRoot, { network })
+
     this._gameDirectory = new GameDirectoryLoader(dataRoot, (message) => this._logger.debug(message))
     this._applier = new SkinApplier({
       engineRoot,
       dataRoot,
-      skinRoots: [path.join(dataRoot, 'skins'), ...(engineRoot ? [path.join(engineRoot, 'skins')] : [])],
+      skinRoots: savedRoots.length ? savedRoots : defaultRoots,
       resolveGameDirectory: () => this._gameDirectory.resolve(),
       log
     })
@@ -59,13 +87,22 @@ export class SkinSwapMain implements IAkariShardInitDispose {
       ipc: this._ipc,
       state: this.state
     }
+    this._watcher = new SkinSwapWatcher({
+      leagueClient: this._leagueClient,
+      state: this.state,
+      getCatalog: () => this._catalog,
+      applySkin: (skinId, targetSkinId) => this._ipcHandlers.applySkin(skinId, targetSkinId ?? 0),
+      dataRoot,
+      log
+    })
     this._ipcHandlers = new SkinSwapIpcHandlers(
       this._context,
       this._applier,
       this.state,
       this._gameDirectory,
       () => this._catalog,
-      () => this._reloadCatalog()
+      () => this._reloadCatalog(),
+      this._watcher
     )
   }
 
@@ -75,20 +112,36 @@ export class SkinSwapMain implements IAkariShardInitDispose {
     this.state.setEngineRootPath(this._applier.engineRootPath)
     const status = this._gameDirectory.status()
     this.state.setGameDirectory(status.directory ?? '')
+    this.state.setGameDirValid(Boolean(status.exists))
+
+    this._discoverRoots()
     this.state.setReady(true)
     this._mobxUtils.propSync(SkinSwapMain.id, 'state', this.state, [
       'ready',
+      'missing',
       'enabled',
       'appliedSkinId',
+      'appliedSkinName',
       'gameDirectory',
+      'gameDirValid',
       'gameRunning',
+      'hookRunning',
+      'watchEnabled',
+      'watchHint',
+      'watchChampionId',
+      'autoFallback',
+      'overlayEnabled',
       'overlayRunning',
       'championCount',
       'skinCount',
+      'skillCount',
+      'skinRoots',
+      'network',
       'recentLogs',
       'lastError'
     ])
     this._ipcHandlers.register()
+    this._watcher.start()
     if (!this._quitHookInstalled) {
       this._quitHookInstalled = true
       app.on('before-quit', killHook)
@@ -97,19 +150,46 @@ export class SkinSwapMain implements IAkariShardInitDispose {
   }
 
   async onDispose(): Promise<void> {
+    this._watcher.stop()
     this._applier.unapply()
     app.off('before-quit', killHook)
+  }
+
+  private _discoverRoots(): void {
+    const engineRoot = this._applier.engineRootPath
+    try {
+      const result = discover([...(this._catalog?.bySkin.values() ?? [])], {
+        deep: false,
+        dataRoot: this._dataRoot,
+        skinRoots: this._applier.skinRoots,
+        toolsDir: engineRoot ? path.join(engineRoot, 'bin') : undefined,
+        assetsDir: engineRoot ? path.join(engineRoot, 'selector_assets') : undefined,
+        log: (message) => this.state.appendLog(message)
+      })
+      if (result.best) {
+        this._applier.addSkinRoot(result.best)
+        this.state.setSkinRoots(this._applier.skinRoots)
+        persistRoots(this._applier.skinRoots, this._dataRoot)
+        this._reloadCatalog()
+      }
+      this.state.appendLog(`皮肤源发现完成：${result.sources.length} 个候选，best=${result.best || '<none>'}`)
+    } catch (error) {
+      this.state.setLastError(error instanceof Error ? error.message : String(error))
+    }
   }
 
   private _reloadCatalog(): void {
     const engineRoot = this._applier.engineRootPath
     const assetsDir = engineRoot ? path.join(engineRoot, 'selector_assets') : ''
     try {
-      this._catalog = loadCatalog([assetsDir], [], assetsDir)
-      this.state.setCounts(
-        this._catalog.champions.length,
-        this._catalog.bySkin.size
+      this._catalog = loadCatalog(
+        [assetsDir, path.join(this._dataRoot, 'selector_assets')],
+        this._applier.skinRoots,
+        assetsDir
       )
+      const records = [...this._catalog.bySkin.values()]
+      this.state.setCounts(this._catalog.champions.length, records.length)
+      this.state.setMissing(records.filter((record) => !record.hit).map((record) => String(record.id)))
     } catch (error) {
       this._catalog = null
       this.state.setLastError(error instanceof Error ? error.message : String(error))

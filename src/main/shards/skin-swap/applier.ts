@@ -75,6 +75,24 @@ export class SkinApplier {
     return this._options.engineRoot
   }
 
+  get skinRoots(): string[] {
+    return [...this._options.skinRoots]
+  }
+
+  get dataRoot(): string {
+    return this._options.dataRoot
+  }
+
+  setSkinRoots(roots: string[]): void {
+    this._options.skinRoots = [...new Set(roots.filter(Boolean))]
+  }
+
+  addSkinRoot(root: string): void {
+    if (root && !this._options.skinRoots.includes(root)) {
+      this._options.skinRoots.push(root)
+    }
+  }
+
   get toolsDir(): string {
     return this._options.engineRoot ? path.join(this._options.engineRoot, 'bin') : ''
   }

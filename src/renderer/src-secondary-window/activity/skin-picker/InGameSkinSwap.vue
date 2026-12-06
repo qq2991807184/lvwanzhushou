@@ -10,7 +10,7 @@
         <template #icon>
           <Color24Filled />
         </template>
-        {{ t('skinSwap.inGame.title') }}
+        {{ t('skinSwap.title') }}
       </NButton>
       <NTag v-if="remembered.length" size="tiny" round :bordered="false">
         {{ remembered.length }}
@@ -79,7 +79,7 @@
       </NScrollbar>
 
       <div class="ingame-skin-swap__section">
-        {{ championName || t('skinSwap.inGame.title') }}
+        {{ championName || t('skinSwap.title') }}
       </div>
       <NScrollbar class="ingame-skin-swap__list ingame-skin-swap__list--candidates">
         <div

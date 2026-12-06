@@ -1,22 +1,38 @@
-import type {
-  ApplyResult,
-  ChampionRecord,
-  GameDirectoryInfo,
-  SkinRecord,
-  SkinSwapStateSnapshot
+import {
+  SKIN_ROLE_LABELS,
+  type ApplyResult,
+  type ChampionRecord,
+  type GameDirectoryInfo,
+  type SkinDiscoverResult,
+  type SkinNetworkConfig,
+  type SkinRecord,
+  type SkinRoleOption,
+  type SkinSource,
+  type SkinSwapStateSnapshot,
+  type SkinZipCandidate
 } from '@shared/shards/skin-swap'
 
 export interface UiChampion extends ChampionRecord {
-  icon?: string
-  skinCount?: number
+  skinIds?: number[]
+  alias?: string
 }
 
 export interface UiSkin extends SkinRecord {
-  image?: string
+  championName?: string
+  alias?: string
+  slug?: string
   author?: string
   version?: string
-  chromaNames?: string[]
-  isChroma?: boolean
+}
+
+export interface SkinSwapStats {
+  championCount: number
+  skinCount: number
+  chromaCount: number
+  ownedCount: number
+  missingCount: number
+  roleCount: number
+  rootCount: number
 }
 
 type Dict = Record<string, unknown>
@@ -61,6 +77,64 @@ function bool(value: unknown, fallback = false): boolean {
   return fallback
 }
 
+function strList(raw: unknown): string[] {
+  if (Array.isArray(raw)) {
+    return raw.map((item) => str(item)).filter(Boolean)
+  }
+  if (typeof raw === 'string' && raw.trim()) {
+    return raw.split(/[;,]/).map((item) => item.trim()).filter(Boolean)
+  }
+  return []
+}
+
+function deriveInitials(slug: string): string {
+  const clean = slug.trim().toLowerCase().replace(/[^a-z0-9]+/g, ' ')
+  const parts = clean.split(/\s+/).filter(Boolean)
+  if (parts.length > 1) {
+    return parts.map((part) => part[0] ?? '').join('').slice(0, 4)
+  }
+  const word = parts[0] ?? ''
+  if (word.length <= 2) return word
+  return `${word[0] ?? ''}${word[word.length - 1] ?? ''}`
+}
+
+/** 官方定位（Fighter / Tank / Mage / Assassin / Marksman / Support） */
+export function normalizeRoles(raw: unknown): SkinRoleOption[] {
+  const result: SkinRoleOption[] = []
+  const push = (keyValue: unknown, labelValue?: unknown): void => {
+    const key = str(keyValue).trim()
+    if (!key || result.some((item) => item.key === key)) return
+    const label = str(labelValue) || SKIN_ROLE_LABELS[key] || key
+    result.push({ key, label })
+  }
+
+  if (Array.isArray(raw)) {
+    raw.forEach((item) => {
+      if (typeof item === 'string') {
+        item.split(/[,/\s]+/).forEach((key) => push(key))
+        return
+      }
+      const dict = asDict(item)
+      if (!dict) return
+      push(
+        first(dict, ['key', 'id', 'value', 'name', 'role']),
+        first(dict, ['label', 'nameZh', 'text', 'title', 'displayName'])
+      )
+    })
+    return result
+  }
+
+  const dict = asDict(raw)
+  if (dict) {
+    Object.entries(dict).forEach(([key, value]) => push(key, value))
+  }
+  return result
+}
+
+export function defaultSkinRoles(): SkinRoleOption[] {
+  return Object.entries(SKIN_ROLE_LABELS).map(([key, label]) => ({ key, label }))
+}
+
 /** 兼容主进程返回数组或 { champions: [...] } 两种形态 */
 export function normalizeChampions(raw: unknown): UiChampion[] {
   const source = Array.isArray(raw)
@@ -91,14 +165,28 @@ export function normalizeChampion(raw: unknown): UiChampion | null {
         .filter((item) => item > 0)
     : []
 
+  const name = str(first(dict, ['name', 'championName', 'displayName']), String(id))
+  const title = str(first(dict, ['title', 'championTitle', 'subTitle']))
+  const slug = str(first(dict, ['slug', 'enId', 'alias', 'englishName']))
+  const initials = str(first(dict, ['initials', 'abbr', 'shortName']), deriveInitials(slug))
+  const alias = str(first(dict, ['alias', 'enId']), slug)
+  const search = str(
+    first(dict, ['search', 'searchText']),
+    [name, title, slug, initials, alias].filter(Boolean).join(' ')
+  ).toLowerCase()
+
   return {
     id,
-    name: str(first(dict, ['name', 'championName', 'title']), String(id)),
-    alias: str(first(dict, ['alias', 'slug'])),
-    title: str(first(dict, ['title'])),
-    icon: str(first(dict, ['icon', 'image', 'avatar'])),
+    name,
+    title,
+    slug,
+    initials,
+    search,
+    roles: normalizeRoles(first(dict, ['roles', 'tags', 'roleList', 'role'])).map((role) => role.key),
+    icon: str(first(dict, ['icon', 'image', 'avatar', 'iconUrl'])),
     skinIds,
-    skinCount: num(first(dict, ['skinCount']), skinIds.length)
+    skinCount: num(first(dict, ['skinCount', 'skinTotal']), skinIds.length),
+    alias
   }
 }
 
@@ -123,27 +211,102 @@ export function normalizeSkin(raw: unknown): UiSkin | null {
   if (!id) return null
 
   const championId = num(first(dict, ['championId'])) || Math.floor(id / 1000)
-  const rawChroma = first(dict, ['chroma'])
-  const chromaNames = Array.isArray(rawChroma)
-    ? rawChroma.map((item) => str(item)).filter(Boolean)
-    : undefined
-  const baseSkinId = num(first(dict, ['baseSkinId'])) || undefined
+  const baseSkinId = num(first(dict, ['baseSkinId', 'parentSkinId'])) || undefined
+  const rawChroma = first(dict, ['chroma', 'isChroma', 'chromaFlag'])
+  let chroma = false
+  let chromaColor = ''
+
+  if (Array.isArray(rawChroma)) {
+    chroma = rawChroma.length > 0
+    chromaColor = str(rawChroma[0])
+  } else if (typeof rawChroma === 'string') {
+    chroma = rawChroma.length > 0
+    chromaColor = rawChroma
+  } else {
+    chroma = bool(rawChroma, false)
+  }
+  if (!chroma) {
+    chroma = bool(first(dict, ['isChroma', 'chromaFlag']), Boolean(baseSkinId))
+  }
+  if (!chromaColor) {
+    chromaColor = str(first(dict, ['chromaColor', 'color', 'colorHex']))
+  }
+
+  const name = str(first(dict, ['name', 'skinName', 'displayName']), `Skin ${id}`)
+  const slug = str(first(dict, ['slug', 'enId']))
 
   return {
     id,
-    name: str(first(dict, ['name', 'skinName', 'displayName']), `Skin ${id}`),
+    name,
+    nameZh: str(first(dict, ['nameZh', 'nameCN', 'displayNameZh', 'localName']), name),
     championId,
     championName: str(first(dict, ['championName'])),
-    alias: str(first(dict, ['alias', 'slug'])),
-    slug: str(first(dict, ['slug'])),
+    alias: str(first(dict, ['alias']), slug),
+    slug,
     baseSkinId,
+    chroma,
+    chromaColor,
     relativePath: str(first(dict, ['relativePath', 'path'])),
-    chroma: chromaNames,
-    image: str(first(dict, ['image', 'icon', 'preview', 'tilePath', 'thumbnail'])),
+    image: str(first(dict, ['image', 'preview', 'icon', 'tilePath', 'thumbnail', 'imageUrl'])),
     author: str(first(dict, ['author'])),
     version: str(first(dict, ['version', 'patch'])),
-    chromaNames,
-    isChroma: bool(first(dict, ['isChroma']), Boolean(baseSkinId) || bool(rawChroma))
+    hit: bool(first(dict, ['hit', 'owned', 'hasPack', 'local']), false)
+  }
+}
+
+export function normalizeNetwork(raw: unknown): SkinNetworkConfig {
+  const dict = asDict(raw) ?? {}
+  const sources = strList(first(dict, ['sources', 'lines', 'providers']))
+  return {
+    enabled: bool(first(dict, ['enabled', 'networkEnabled']), true),
+    preferred: str(first(dict, ['preferred', 'preferredSource', 'line']), 'GitCode'),
+    sources: sources.length ? sources : ['GitCode', 'gh-proxy', 'ghproxy.net', 'GitHub']
+  }
+}
+
+export function normalizeDiscover(raw: unknown): SkinDiscoverResult {
+  const dict = asDict(raw) ?? {}
+  const rawSources = Array.isArray(raw)
+    ? raw
+    : Array.isArray(dict.sources)
+      ? (dict.sources as unknown[])
+      : []
+  const sources: SkinSource[] = rawSources.map((item) => {
+    const source = asDict(item) ?? {}
+    return {
+      root: str(first(source, ['root', 'path', 'directory'])),
+      type: (() => {
+        const value = str(first(source, ['type', 'source']))
+        return value === 'configured' || value === 'common' || value === 'scanned'
+          ? value
+          : 'scanned' as const
+      })(),
+      valid: bool(first(source, ['valid', 'ok']), false),
+      hits: num(first(source, ['hits', 'hit']), 0),
+      sample: num(first(source, ['sample', 'total']), 0)
+    }
+  })
+
+  const rawZips = Array.isArray(dict.zips)
+    ? (dict.zips as unknown[])
+    : Array.isArray(dict.archives)
+      ? (dict.archives as unknown[])
+      : []
+  const zips: SkinZipCandidate[] = rawZips.map((item) => {
+    const zip = asDict(item)
+    if (zip) {
+      return {
+        path: str(first(zip, ['path', 'file', 'root'])),
+        size: num(first(zip, ['size', 'bytes']), 0)
+      }
+    }
+    return { path: str(item), size: 0 }
+  }).filter((item) => Boolean(item.path))
+
+  return {
+    sources,
+    zips,
+    best: str(first(dict, ['best', 'bestRoot', 'selected']))
   }
 }
 
@@ -160,19 +323,47 @@ export function normalizeLogs(raw: unknown): string[] {
 export function normalizeState(raw: unknown): SkinSwapStateSnapshot {
   const dict = asDict(raw) ?? {}
   const appliedRaw = first(dict, ['appliedSkinId', 'appliedSkin', 'currentSkinId'])
+  const appliedSkinId = appliedRaw === undefined ? null : num(appliedRaw) || null
 
   return {
-    ready: bool(first(dict, ['ready', 'initialized'])),
+    ready: bool(first(dict, ['ready', 'initialized']), true),
+    missing: strList(first(dict, ['missing', 'missingFiles'])),
     enabled: bool(first(dict, ['enabled', 'swapEnabled']), true),
-    appliedSkinId: appliedRaw === undefined ? null : num(appliedRaw) || null,
+    appliedSkinId,
+    appliedSkinName: str(
+      first(dict, ['appliedSkinName', 'appliedName']),
+      appliedSkinId ? `#${appliedSkinId}` : ''
+    ),
     gameDirectory: str(first(dict, ['gameDirectory', 'gameDir', 'directory'])),
+    gameDirValid: bool(first(dict, ['gameDirValid', 'gameDirectoryValid']), true),
     gameRunning: bool(first(dict, ['gameRunning', 'isGameRunning'])),
+    hookRunning: bool(first(dict, ['hookRunning', 'hookApplied'])),
+    watchEnabled: bool(first(dict, ['watchEnabled', 'championWatch']), true),
+    watchHint: str(first(dict, ['watchHint'])),
+    watchChampionId: num(first(dict, ['watchChampionId', 'followChampionId']), 0),
+    autoFallback: bool(first(dict, ['autoFallback']), true),
+    overlayEnabled: bool(first(dict, ['overlayEnabled']), true),
     overlayRunning: bool(first(dict, ['overlayRunning'])),
     skillCount: num(first(dict, ['skillCount', 'skillFiles'])),
     skinCount: num(first(dict, ['skinCount', 'skins'])),
     championCount: num(first(dict, ['championCount', 'champions'])),
+    skinRoots: strList(first(dict, ['skinRoots', 'roots', 'skinDirectories'])),
+    network: normalizeNetwork(first(dict, ['network', 'download'])),
     recentLogs: normalizeLogs(first(dict, ['recentLogs', 'logs'])),
     lastError: str(first(dict, ['lastError', 'error']))
+  }
+}
+
+export function normalizeStats(raw: unknown): SkinSwapStats {
+  const dict = asDict(raw) ?? {}
+  return {
+    championCount: num(first(dict, ['championCount', 'champions'])),
+    skinCount: num(first(dict, ['skinCount', 'skins'])),
+    chromaCount: num(first(dict, ['chromaCount', 'chromas'])),
+    ownedCount: num(first(dict, ['ownedCount', 'owned', 'hitCount'])),
+    missingCount: num(first(dict, ['missingCount', 'missing'])),
+    roleCount: num(first(dict, ['roleCount', 'roles'])),
+    rootCount: num(first(dict, ['rootCount', 'roots', 'skinRoots']))
   }
 }
 

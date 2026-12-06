@@ -185,7 +185,7 @@ navigation:
       automation: 自动操作
       toolkit: 工具集
       hks: 海斗攻略
-      skinSwap: 游戏内换肤
+      skinSwap: 换肤引擎
       test: 测试
     status:
       respawned: 已复活
@@ -268,41 +268,142 @@ hksGuide:
   recommendHeroes: 推荐英雄
   versionChanges: 版本改动
 skinSwap:
-  title: 游戏内换肤
-  subtitle: 管理已收录的英雄皮肤，并在游戏内直接应用
+  title: 换肤引擎
+  subtitle: '选英雄 → 点缩略图看大图 → 点「使用这张」部署，进游戏直接生效。预览图优先读本地资源，不联网。'
   enabled: 已启用
   disabled: 已关闭
   disabledHint: 换肤总开关已关闭，请先在设置页开启
   refresh: 刷新
   loadFailed: 加载换肤数据失败
-  ready: 已就绪
-  notReady: 未就绪
-  gameRunning: 游戏运行中
-  gameNotRunning: 游戏未运行
-  counters: 英雄 {{champions}} · 皮肤 {{skins}} · 技能 {{skills}}
+  unsupported: 主进程暂不支持该操作
+  watchOn: 开启选人联动
+  watchOff: 关闭选人联动
+  overlayOn: 开启换肤浮窗
+  overlayOff: 关闭换肤浮窗
+  overlayHint: 选人时贴客户端的小横条，点缩略图直接部署，不用切回主界面
+  unapply: 撤销部署
+  hintIncomplete: '引擎不完整，缺少：{{files}}——请重新解压安装包'
+  hintGameDir: '游戏目录不存在：{{dir}}——请先到「设置」页选择英雄联盟安装目录'
+  hintFallback: '自动兜底没成功：{{hint}}——进游戏前请手动挑一张'
+  chipKernel: 内核
+  chipApplied: 已部署皮肤
+  chipWatch: 选人联动
+  kernelDeployed: 已部署
+  kernelNotDeployed: 未部署
+  kernelThisGame: 本局生效中
+  kernelGameStarted: 本局已开始
+  kernelDeployedHint: 等待进入游戏
+  kernelNotDeployedHint: 套用皮肤后自动启动
+  kernelThisGameHint: 进游戏前已挂上 hook
+  kernelGameStartedHint: hook 只能进游戏前挂，下一局选人时再点应用
+  appliedNone: 无
+  appliedNoneHint: 在右侧挑一张，点「使用这张」
+  appliedHint: 已写入客户端当前选中的槽位
+  watchOnLabel: 已开启
+  watchOffLabel: 未开启
+  watchOnHint: 选中英雄自动跳转
+  watchOffHint: 开启后自动跟随客户端选人
+  watchClientHint: '客户端：{{hint}}'
+  heroesCard: 英雄
+  skinsCard: 皮肤
+  loadingChampions: 索引加载中…
+  championCountAll: 共 {{count}} 个英雄
+  championCountMatched: 匹配 {{shown}} / {{total}}
+  noChampion: 没有匹配的英雄
+  noChampionHint: 试试英雄名（亚索）、称号（疾风剑豪）或英文（yasuo / mf）。
+  searchChampion: 搜索英雄
+  searchChampionPlaceholder: 搜英雄 / 称号 / yasuo / mf
+  clearSearch: 清空搜索（Esc）
+  skinsSubtitle: 点缩略图看大图，点「使用这张」部署；双击缩略图也能直接部署，← → 换皮肤
+  skinsLegend: '「使用这张」写入客户端当前槽位，进游戏直接可见；炫彩按父皮肤归组'
+  loadingSkins: 皮肤列表加载中…
+  noSkinsForChampion: 该英雄在索引里没有皮肤
+  heroSub: '{{title}} · {{count}}个皮肤'
+  emptyStageTitle: 左边选一个英雄
+  emptyStageSub: 这里会显示他的全部皮肤。开了选人联动后，客户端选中英雄会自动跳过来。
+  noPreview: 无预览
+  roles:
+    all: 全部
+    Fighter: 战士
+    Tank: 坦克
+    Mage: 法师
+    Assassin: 刺客
+    Marksman: 射手
+    Support: 辅助
+  filter:
+    all: 全部
+    owned: 本地有包
+    missing: 缺包
+    chroma: 炫彩
+    grouped: '{{count}} 个皮肤 · {{chromas}} 个炫彩已归组'
+    searchSkin: 搜皮肤名
+    noMatch: 没有符合条件的皮肤
+  stage:
+    local: 本地有包
+    missingPack: 缺包
+    applied: 已部署
+    autoApply: 点了就用
+    autoApplyHint: 勾上后点缩略图就直接部署，不用再按按钮
+    autoFallback: 自动兜底
+    autoFallbackHint: 选到没选过皮肤的英雄时，自动随机套一个本地皮肤，避免来不及手动点
+    apply: 使用这张
+    reapply: 重新部署
+    deploying: 部署中…
+    chromaLabel: 配色
+    baseColor: 原色
+  source:
+    title: 皮肤包来源
+    subtitle: 本地包优先，缺包才联网补单包；展开可改目录和线路
+    redetect: 重新检测
+    deepScan: 全盘扫描
+    expand: 展开
+    collapse: 收起
+    configured: 已配置 {{count}} 个皮肤包目录
+    notConfigured: 未配置皮肤包目录，点「重新检测」自动找
+    autoDownload: 缺包时自动联网下载
+    autoDownloadHint: 关掉后只用本地皮肤包，缺包直接报错，不联网
+    preferredLine: 首选线路
+    lineOrderHint: 全部线路按此顺序依次尝试
+    notDetected: 尚未检测。进入页面会自动检测一次，也可以点「重新检测」。
+    hitRate: 命中 {{hits}}/{{sample}}
+    hitValid: ' ✓'
+    hitInvalid: （不足）
+    typeConfigured: 已配置
+    typeCommon: 常见路径
+    typeScanned: 扫描发现
+    useSelected: 使用所选目录
+    zipsFound: '发现压缩包：'
+    useZip: 解压并使用（需 ≥10GB 磁盘）
+    manualPlaceholder: 手动指定皮肤包目录（粘贴完整路径，保存后长期生效）
+    saveManual: 保存并生效
+    stats: '已索引 {{skins}} 张皮肤 · {{owned}} 张本地有包 · {{roots}} 个目录'
+  logs: 引擎日志
+  logsSubtitle: 套用 / 撤销 / 联动的每一步都在这里
+  noLogs: （暂无日志）
+  clearLogs: 清空
+  applySuccess: 换肤已应用
+  applyFailed: 应用换肤失败
+  unapplySuccess: 已撤销换肤
+  unapplyFailed: 撤销换肤失败
+  applyToast: 正在部署皮肤
+  applyToastHint: 解包 → 槽位映射 → 构建 overlay → 起 hook，大包可能要一分钟
+  busyHint: 上一张还在部署
+  busyHintSub: 解包 → 槽位映射 → 构建 overlay → 起 hook，请等它跑完
+  championFollowed: '已切换到 {{name}}'
+  championFollowedHint: 客户端选人联动：下面直接挑皮肤即可
   directoryPlaceholder: 输入 LoL 客户端安装目录
   detectDirectory: 自动检测
   setDirectory: 设置目录
   directoryDetected: 已检测到游戏目录
   directorySaved: 游戏目录已更新
   directoryInvalid: 游戏目录无效
-  searchChampion: 搜索英雄
   searchSkin: 搜索皮肤
-  noChampion: 没有匹配的英雄
-  noSkin: 没有匹配的皮肤
   allSkins: 全部皮肤
   skinCount: 共 {{count}} 款皮肤
   apply: 应用
   reapply: 重新应用
   applied: 已应用
-  unapply: 撤销换肤
-  applySuccess: 换肤已应用
-  applyFailed: 应用换肤失败
-  unapplySuccess: 已撤销换肤
-  unapplyFailed: 撤销换肤失败
   toggleUnsupported: 主进程暂不支持切换总开关
-  logs: 运行日志
-  noLogs: 暂无日志
   inGame:
     title: 游戏内换肤
     remembered: 已记忆的皮肤

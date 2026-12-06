@@ -203,7 +203,7 @@ const menu = computed(() => {
     {
       key: 'skin-swap',
       icon: renderIcon(Color24FilledIcon),
-      name: t('navigation.sidebar.menu.skinSwap')
+      name: t('navigation.sidebar.menu.skinSwap', { defaultValue: '换肤引擎' })
     },
     {
       key: 'test',
