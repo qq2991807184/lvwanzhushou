@@ -6,13 +6,15 @@ import {
   MAIN_WINDOW_MAIN_NAMESPACE,
   ONGOING_GAME_WINDOW_MAIN_NAMESPACE,
   SECONDARY_WINDOW_MAIN_NAMESPACE,
+  SKIN_SWAP_WINDOW_MAIN_NAMESPACE,
   type WindowManagerRendererContext
 } from './context'
 import {
   useCdTimerWindowStore,
   useMainWindowStore,
   useOngoingGameWindowStore,
-  useSecondaryWindowStore
+  useSecondaryWindowStore,
+  useSkinSwapWindowStore
 } from './store'
 
 export class AkariMainWindow extends BaseAkariWindowRenderer<
@@ -151,5 +153,23 @@ export class AkariCdTimerWindow extends BaseAkariWindowRenderer<
   // 一份复制后的逻辑, 嗯. 就这样吧
   sendInGame(text: string) {
     return this._context.ipc.call(CD_TIMER_WINDOW_MAIN_NAMESPACE, 'sendInGame', text)
+  }
+}
+
+export class AkariSkinSwapWindow extends BaseAkariWindowRenderer<
+  ReturnType<typeof useSkinSwapWindowStore>,
+  ReturnType<typeof useSkinSwapWindowStore>['settings']
+> {
+  constructor(_context: WindowManagerRendererContext) {
+    super(
+      _context,
+      SKIN_SWAP_WINDOW_MAIN_NAMESPACE,
+      () => useSkinSwapWindowStore(),
+      () => useSkinSwapWindowStore().settings
+    )
+  }
+
+  setEnabled(value: boolean) {
+    return this._context.setting.set(SKIN_SWAP_WINDOW_MAIN_NAMESPACE, 'enabled', value)
   }
 }

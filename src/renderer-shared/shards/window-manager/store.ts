@@ -130,3 +130,21 @@ export const useCdTimerWindowStore = defineStore(
     }
   }
 )
+
+export const useSkinSwapWindowStore = defineStore(
+  'shard:window-manager-renderer/skin-swap-window',
+  () => {
+    const settings = shallowReactive({
+      pinned: true,
+      opacity: 1,
+      enabled: true
+    })
+
+    const basicWindowState = useBasicWindowStates()
+
+    return {
+      settings,
+      ...basicWindowState
+    }
+  }
+)

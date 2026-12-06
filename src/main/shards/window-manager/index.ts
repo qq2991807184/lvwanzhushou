@@ -18,6 +18,7 @@ import { WindowManagerLifecycleController } from './lifecycle-controller'
 import { AkariMainWindow } from './main-window/window'
 import { AkariOngoingGameWindow } from './ongoing-game-window/window'
 import { AkariSecondaryWindow } from './secondary-window/window'
+import { AkariSkinSwapWindow } from './skin-swap-window/windows'
 import { WindowManagerSettings, WindowManagerState } from './state'
 
 @Shard(WindowManagerMain.id)
@@ -36,6 +37,7 @@ export class WindowManagerMain implements IAkariShardInitDispose {
   public readonly secondaryWindow: AkariSecondaryWindow
   public readonly ongoingGameWindow: AkariOngoingGameWindow
   public readonly cdTimerWindow: AkariCdTimerWindow
+  public readonly skinSwapWindow: AkariSkinSwapWindow
 
   constructor(
     private readonly _ipc: AkariIpcMain,
@@ -68,11 +70,13 @@ export class WindowManagerMain implements IAkariShardInitDispose {
     this.secondaryWindow = new AkariSecondaryWindow(this._context)
     this.ongoingGameWindow = new AkariOngoingGameWindow(this._context)
     this.cdTimerWindow = new AkariCdTimerWindow(this._context)
+    this.skinSwapWindow = new AkariSkinSwapWindow(this._context)
     this._lifecycleController = new WindowManagerLifecycleController(this._context, {
       mainWindow: this.mainWindow,
       secondaryWindow: this.secondaryWindow,
       ongoingGameWindow: this.ongoingGameWindow,
-      cdTimerWindow: this.cdTimerWindow
+      cdTimerWindow: this.cdTimerWindow,
+      skinSwapWindow: this.skinSwapWindow
     })
   }
 

@@ -8,11 +8,6 @@
     :disabled="!selection || selection.skinSelectionDisabled"
     @select="applySkin"
   />
-  <InGameSkinSwap
-    v-if="championId"
-    :champion-id="championId"
-    :champion-name="championName"
-  />
 </template>
 
 <script setup lang="ts">
@@ -27,7 +22,6 @@ import { useTranslation } from 'i18next-vue'
 import { useMessage } from 'naive-ui'
 import { computed, onMounted, ref, shallowReactive, shallowRef, watch } from 'vue'
 
-import InGameSkinSwap from './InGameSkinSwap.vue'
 import SkinPicker from './SkinPicker.vue'
 import type { SkinOption } from './types'
 

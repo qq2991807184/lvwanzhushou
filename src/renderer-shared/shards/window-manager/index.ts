@@ -15,10 +15,12 @@ import {
   AkariCdTimerWindow,
   AkariMainWindow,
   AkariOngoingGameWindow,
-  AkariSecondaryWindow
+  AkariSecondaryWindow,
+  AkariSkinSwapWindow
 } from './windows'
 
 export {
+  AkariSkinSwapWindow,
   AkariCdTimerWindow,
   AkariOngoingGameWindow,
   AkariSecondaryWindow,
@@ -35,6 +37,7 @@ export class WindowManagerRenderer implements IAkariShardInitDispose {
   public secondaryWindow: AkariSecondaryWindow
   public ongoingGameWindow: AkariOngoingGameWindow
   public cdTimerWindow: AkariCdTimerWindow
+  public skinSwapWindow: AkariSkinSwapWindow
 
   constructor(
     @Dep(AkariIpcRenderer) private readonly _ipc: AkariIpcRenderer,
@@ -52,6 +55,7 @@ export class WindowManagerRenderer implements IAkariShardInitDispose {
     this.secondaryWindow = new AkariSecondaryWindow(this.context)
     this.ongoingGameWindow = new AkariOngoingGameWindow(this.context)
     this.cdTimerWindow = new AkariCdTimerWindow(this.context)
+    this.skinSwapWindow = new AkariSkinSwapWindow(this.context)
   }
 
   async onInit() {
@@ -63,6 +67,7 @@ export class WindowManagerRenderer implements IAkariShardInitDispose {
     await this.secondaryWindow.onInit()
     await this.ongoingGameWindow.onInit()
     await this.cdTimerWindow.onInit()
+    await this.skinSwapWindow.onInit()
   }
 
   setBackgroundMaterial(value: BackgroundMaterialSetting) {
