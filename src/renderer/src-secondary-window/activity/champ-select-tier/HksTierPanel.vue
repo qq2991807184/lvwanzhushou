@@ -43,11 +43,18 @@ const session = computed(() => lcs.champSelect.session)
 const supportedMode = computed(() => {
   const s = session.value
   if (!s) return false
-  const gameMode = String((s as any).gameMode ?? '').toUpperCase()
-  const queueId = s.queueId ?? 0
-  return (
-    HKS_SUPPORTED_GAME_MODES.includes(gameMode) || HKS_SUPPORTED_QUEUE_IDS.includes(queueId)
-  )
+  // LCU 选人会话实际带 map.gameMode（类型未声明，运行时存在）
+  const csMode = String((s as any).map?.gameMode ?? '').toUpperCase()
+  const csQueue = s.queueId ?? 0
+  if (HKS_SUPPORTED_GAME_MODES.includes(csMode) || HKS_SUPPORTED_QUEUE_IDS.includes(csQueue)) {
+    return true
+  }
+  // 回退 gameflow 会话（与原版 _is_hks_supported_champ_select_mode 一致）
+  const gf = lcs.gameflow.session
+  if (!gf) return false
+  const gfMode = String(gf.map?.gameMode ?? gf.gameData?.queue?.gameMode ?? '').toUpperCase()
+  const gfQueue = Number(gf.gameData?.queue?.id ?? 0)
+  return HKS_SUPPORTED_GAME_MODES.includes(gfMode) || HKS_SUPPORTED_QUEUE_IDS.includes(gfQueue)
 })
 
 function makeRow(championId: number, bench: boolean): TierRow {
