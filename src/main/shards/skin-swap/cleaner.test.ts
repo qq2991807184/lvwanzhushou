@@ -4,7 +4,13 @@ import path from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { executeClean, scanCleanTargets } from './cleaner'
+import {
+  classifyDllOrigin,
+  executeClean,
+  scanCleanTargets,
+  type CleanerDeps,
+  type HijackDllSignature
+} from './cleaner'
 
 let tempRoot = ''
 
@@ -22,6 +28,37 @@ function writeFile(relative: string, size = 10): string {
   fs.writeFileSync(full, Buffer.alloc(Math.max(1, size), 0x61))
   return full
 }
+
+/** 测试注入的签名表：key 是文件名小写，不认识的落 unknown */
+const SIGNATURES: Record<string, HijackDllSignature> = {
+  'd3d9.dll': {
+    signer: 'CN=Pengu Loader Project, O=Pengu Loader Project',
+    company: 'Pengu Loader',
+    product: 'Pengu Loader',
+    description: 'Pengu Loader injectable'
+  },
+  'netbios.dll': {
+    signer: 'CN=Riot Games, Inc.',
+    company: 'Riot Games',
+    product: 'League of Legends',
+    description: 'Riot network helper'
+  },
+  // version.dll 被检查过但没有签名（字段全空）→ unknown + 无数字签名
+  'version.dll': { signer: '', company: '', product: '', description: '' }
+}
+
+const testDeps = (extra: Partial<CleanerDeps> = {}): CleanerDeps => ({
+  isGameRunning: () => false,
+  readSignatures: async (paths) => {
+    const map = new Map<string, HijackDllSignature>()
+    for (const p of paths) {
+      const name = path.basename(p).toLowerCase()
+      if (SIGNATURES[name]) map.set(p.toLowerCase(), SIGNATURES[name])
+    }
+    return map
+  },
+  ...extra
+})
 
 function setupFixture(): string {
   // Game/Logs 固定清理目录（目录存在才列入 safeItems）
@@ -42,22 +79,39 @@ function setupFixture(): string {
   return path.join(tempRoot, 'Game')
 }
 
-describe('scanCleanTargets 三级分级', () => {
-  it('劫持 DLL 只列 Game/ 与 LeagueClient/ 一级、大小写不敏感', () => {
+describe('classifyDllOrigin 来源识别', () => {
+  it('Riot 签名 → official；Pengu → skin-tool；腾讯 → tencent；其余 → unknown', () => {
+    expect(classifyDllOrigin('CN=Riot Games, Inc.', 'Riot Games', 'LoL', '')).toBe('official')
+    expect(classifyDllOrigin('', 'Pengu Loader', 'Pengu Loader', '')).toBe('skin-tool')
+    expect(classifyDllOrigin('', 'Tencent', 'WeGame', '')).toBe('tencent')
+    expect(classifyDllOrigin('', '', '', '')).toBe('unknown')
+    // 无签名无版本信息的任意文件不该被当成官方/换肤工具
+    expect(classifyDllOrigin('', 'some cheat', 'hack menu', 'aimbot')).toBe('unknown')
+  })
+})
+
+describe('scanCleanTargets 三级分级 + 来源标注', () => {
+  it('劫持 DLL 只列 Game/ 与 LeagueClient/ 一级、大小写不敏感、带来源', async () => {
     setupFixture()
-    const result = scanCleanTargets(path.join(tempRoot, 'Game'))
+    const result = await scanCleanTargets(path.join(tempRoot, 'Game'), testDeps())
     const labels = result.hijackDlls.map((item) => item.label)
     expect(labels).toContain('Game/d3d9.dll')
     expect(labels).toContain('Game/netbios.DLL')
     expect(labels).toContain('LeagueClient/version.dll')
     expect(result.hijackDlls).toHaveLength(3)
+    // 来源识别：d3d9→skin-tool，netbios(Riot 签名)→official，version(无签名)→unknown
+    const byLabel = Object.fromEntries(result.hijackDlls.map((item) => [item.label, item]))
+    expect(byLabel['Game/d3d9.dll'].origin).toBe('skin-tool')
+    expect(byLabel['Game/netbios.DLL'].origin).toBe('official')
+    expect(byLabel['LeagueClient/version.dll'].origin).toBe('unknown')
+    expect(byLabel['LeagueClient/version.dll'].source).toContain('无数字签名')
     // 不递归：一级之外的同名文件不列
     expect(labels.every((label) => label.includes('/'))).toBe(true)
   })
 
-  it('safeItems：固定 CLEAN_DIRS（存在才列）+ Game/LeagueClient 一级 .log/.dmp/.tmp', () => {
+  it('safeItems：固定 CLEAN_DIRS（存在才列）+ Game/LeagueClient 一级 .log/.dmp/.tmp', async () => {
     setupFixture()
-    const result = scanCleanTargets(path.join(tempRoot, 'Game'))
+    const result = await scanCleanTargets(path.join(tempRoot, 'Game'), testDeps())
     const labels = result.safeItems.map((item) => item.label)
     expect(labels).toContain('Game/Logs')
     expect(labels).toContain('Game/some.log')
@@ -68,9 +122,9 @@ describe('scanCleanTargets 三级分级', () => {
     expect(result.safeItems.every((item) => item.kind === 'dir' || /\.log|\.dmp|\.tmp$/i.test(item.label))).toBe(true)
   })
 
-  it('resetItems：py 白名单语义（Game 除 config/data，LeagueClient 除 config/plugins，文件除 .cfg/.ini）', () => {
+  it('resetItems：py 白名单语义（Game 除 config/data，LeagueClient 除 config/plugins，文件除 .cfg/.ini）', async () => {
     setupFixture()
-    const result = scanCleanTargets(path.join(tempRoot, 'Game'))
+    const result = await scanCleanTargets(path.join(tempRoot, 'Game'), testDeps())
     const labels = result.resetItems.map((item) => item.label)
     expect(labels).toContain('Game/Log.txt')
     expect(labels).toContain('Game/d3d9.dll')
@@ -81,9 +135,9 @@ describe('scanCleanTargets 三级分级', () => {
     expect(labels.some((label) => label.endsWith('.cfg') || label.endsWith('.ini'))).toBe(false)
   })
 
-  it('ACE 目录只列存在的固定路径', () => {
+  it('ACE 目录只列存在的固定路径', async () => {
     setupFixture()
-    const result = scanCleanTargets(path.join(tempRoot, 'Game'))
+    const result = await scanCleanTargets(path.join(tempRoot, 'Game'), testDeps())
     // 机器上可能真实存在 ACE 目录：只断言列出的都是 ACE_DIRS 固定路径且为目录
     const allowed = new Set(['c:\\program files\\anticheatexpert', 'c:\\programdata\\anticheatexpert'])
     for (const item of result.aceDirs) {
@@ -103,7 +157,7 @@ describe('executeClean', () => {
       cleanSafeItems: false,
       cleanResetItems: false,
       cleanAceDirs: false
-    }, { isGameRunning: () => false })
+    }, testDeps())
     expect(result.removed).toBe(0)
     expect(result.removedSize).toBe(0)
     expect(fs.existsSync(path.join(tempRoot, 'Game', 'd3d9.dll'))).toBe(true)
@@ -117,27 +171,67 @@ describe('executeClean', () => {
       cleanSafeItems: true,
       cleanResetItems: true,
       cleanAceDirs: false
-    }, { isGameRunning: () => true })
+    }, testDeps({ isGameRunning: () => true }))
     expect(result.removed).toBe(0)
     expect(result.failed.length).toBeGreaterThan(0)
     expect(fs.existsSync(path.join(tempRoot, 'Game', 'd3d9.dll'))).toBe(true)
   })
 
-  it('只删勾选项：勾 DLL+safe 不动 reset', async () => {
+  it('布尔勾选（无 hijackPaths）只删换肤工具来源，unknown/tencent/official 不删', async () => {
     setupFixture()
-    const result = await executeClean(path.join(tempRoot, 'Game'), {
+    await executeClean(path.join(tempRoot, 'Game'), {
       cleanHijackDlls: true,
       cleanSafeItems: true,
       cleanResetItems: false,
       cleanAceDirs: false
-    }, { isGameRunning: () => false })
-    expect(result.removed).toBeGreaterThanOrEqual(4)
+    }, testDeps())
     expect(fs.existsSync(path.join(tempRoot, 'Game', 'd3d9.dll'))).toBe(false)
-    expect(fs.existsSync(path.join(tempRoot, 'LeagueClient', 'version.dll'))).toBe(false)
+    // Riot 签名的 netbios.dll 与无签名的 version.dll 都必须保留
+    expect(fs.existsSync(path.join(tempRoot, 'Game', 'netbios.DLL'))).toBe(true)
+    expect(fs.existsSync(path.join(tempRoot, 'LeagueClient', 'version.dll'))).toBe(true)
     expect(fs.existsSync(path.join(tempRoot, 'Game', 'some.log'))).toBe(false)
-    // reset 级保留
-    expect(fs.existsSync(path.join(tempRoot, 'Game', 'Log.txt'))).toBe(true)
-    expect(fs.existsSync(path.join(tempRoot, 'Game', 'data'))).toBe(true)
+  })
+
+  it('hijackPaths 白名单：只删勾选的文件，名单外与官方文件跳过', async () => {
+    setupFixture()
+    const gameDir = path.join(tempRoot, 'Game')
+    const versionDll = path.join(tempRoot, 'LeagueClient', 'version.dll')
+    const netbiosDll = path.join(tempRoot, 'Game', 'netbios.DLL')
+    const result = await executeClean(gameDir, {
+      cleanHijackDlls: true,
+      hijackPaths: [versionDll, netbiosDll], // 用户明确勾了 official 的 netbios
+      cleanSafeItems: false,
+      cleanResetItems: false,
+      cleanAceDirs: false
+    }, testDeps())
+    // official 强制保护：勾了也不删，记日志跳过
+    expect(fs.existsSync(netbiosDll)).toBe(true)
+    expect(result.logs.some((line) => line.includes('官方签名文件'))).toBe(true)
+    // unknown 的 version.dll 用户明确勾选 → 删
+    expect(fs.existsSync(versionDll)).toBe(false)
+    expect(result.removed).toBe(1)
+    // 名单外（没勾的 d3d9）不动
+    expect(fs.existsSync(path.join(tempRoot, 'Game', 'd3d9.dll'))).toBe(true)
+  })
+
+  it('hijackPaths 里的安装根外路径直接忽略', async () => {
+    setupFixture()
+    const outside = path.join(os.tmpdir(), 'not-in-install-root.dll')
+    fs.writeFileSync(outside, 'x')
+    try {
+      const result = await executeClean(path.join(tempRoot, 'Game'), {
+        cleanHijackDlls: true,
+        hijackPaths: [outside],
+        cleanSafeItems: false,
+        cleanResetItems: false,
+        cleanAceDirs: false
+      }, testDeps())
+      expect(result.removed).toBe(0)
+      expect(result.logs.some((line) => line.includes('名单外'))).toBe(true)
+      expect(fs.existsSync(outside)).toBe(true)
+    } finally {
+      fs.rmSync(outside, { force: true })
+    }
   })
 
   it('勾 reset 时按白名单语义删除（保留 config/data/plugins 与 .cfg/.ini）', async () => {
@@ -147,7 +241,7 @@ describe('executeClean', () => {
       cleanSafeItems: false,
       cleanResetItems: true,
       cleanAceDirs: false
-    }, { isGameRunning: () => false })
+    }, testDeps())
     expect(fs.existsSync(path.join(tempRoot, 'Game', 'Log.txt'))).toBe(false)
     expect(fs.existsSync(path.join(tempRoot, 'Game', 'config'))).toBe(true)
     expect(fs.existsSync(path.join(tempRoot, 'Game', 'data'))).toBe(true)
@@ -156,6 +250,7 @@ describe('executeClean', () => {
     expect(fs.existsSync(path.join(tempRoot, 'Game', 'LeagueOfSettings.ini'))).toBe(true)
     // py 白名单语义下 resetItems 也包含劫持 DLL（文件除 .cfg/.ini 全列）
     expect(fs.existsSync(path.join(tempRoot, 'Game', 'd3d9.dll'))).toBe(false)
+    expect(fs.existsSync(path.join(tempRoot, 'Game', 'netbios.DLL'))).toBe(false)
     expect(fs.existsSync(path.join(tempRoot, 'LeagueClient', 'version.dll'))).toBe(false)
     expect(result.failed).toHaveLength(0)
   })
@@ -164,12 +259,12 @@ describe('executeClean', () => {
     setupFixture()
     const removedPaths: string[] = []
     const result = await executeClean(path.join(tempRoot, 'Game'), {
-      cleanHijackDlls: true,
+      cleanHijackDlls: false,
       cleanSafeItems: true,
       cleanResetItems: true,
       cleanAceDirs: true
     }, {
-      isGameRunning: () => false,
+      ...testDeps(),
       removePath: (target) => {
         removedPaths.push(path.resolve(target))
         if (target.toLowerCase().includes('anticheatexpert')) {
@@ -192,11 +287,15 @@ describe('executeClean', () => {
     setupFixture()
     const result = await executeClean(path.join(tempRoot, 'Game'), {
       cleanHijackDlls: true,
+      hijackPaths: [
+        path.join(tempRoot, 'Game', 'd3d9.dll'),
+        path.join(tempRoot, 'LeagueClient', 'version.dll')
+      ],
       cleanSafeItems: false,
       cleanResetItems: false,
       cleanAceDirs: false
     }, {
-      isGameRunning: () => false,
+      ...testDeps(),
       removePath: (target) => {
         if (target.toLowerCase().includes('d3d9')) {
           throw new Error('EBUSY')
@@ -205,7 +304,7 @@ describe('executeClean', () => {
       }
     })
     expect(result.failed.length).toBe(1)
-    expect(result.removed).toBe(2)
+    expect(result.removed).toBe(1)
     expect(fs.existsSync(path.join(tempRoot, 'Game', 'd3d9.dll'))).toBe(true)
     expect(fs.existsSync(path.join(tempRoot, 'LeagueClient', 'version.dll'))).toBe(false)
   })

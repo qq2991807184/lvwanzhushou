@@ -445,7 +445,29 @@
           </div>
         </div>
 
-        <div v-if="cleanCategories.length" class="sk-clean-groups">
+        <div v-if="cleanScan && hijackGroups.length" class="sk-clean-hijack">
+          <div class="sk-clean-hijack__title">{{ t('skinSwap.clean.hijackGroupTitle') }}</div>
+          <div v-for="group in hijackGroups" :key="group.origin" class="sk-clean-hijack__group">
+            <div class="sk-clean-hijack__head">
+              <NTag size="small" :type="group.meta.tagType" round>{{ group.meta.label }}</NTag>
+              <span class="sk-clean-hijack__hint">{{ t(group.meta.hintKey) }}</span>
+            </div>
+            <NCheckbox
+              v-for="item in group.items"
+              :key="item.path"
+              class="sk-clean-hijack__item"
+              :checked="!!hijackChecked[item.path]"
+              :disabled="group.origin === 'official'"
+              @update:checked="(value: boolean) => (hijackChecked[item.path] = value)"
+            >
+              <span class="sk-clean-hijack__path">{{ item.label }}</span>
+              <span class="sk-clean-hijack__source">{{ item.source }}</span>
+              <span class="sk-clean-hijack__size">{{ formatSize(item.size) }}</span>
+            </NCheckbox>
+          </div>
+        </div>
+
+        <div v-if="cleanScan && cleanCategories.length" class="sk-clean-groups">
           <div v-for="category in cleanCategories" :key="category.key" class="sk-clean-group">
             <NCheckbox
               :checked="cleanOptions[category.option]"
@@ -525,7 +547,7 @@ type SkinGroup = { main: UiSkin; chromas: UiSkin[] }
 type ImageStage = 0 | 1 | 2
 type CleanCategory = {
   key: string
-  option: keyof CleanExecuteOptions
+  option: 'cleanSafeItems' | 'cleanResetItems' | 'cleanAceDirs'
   label: string
   hint: string
   count: number
@@ -814,6 +836,49 @@ const cleanOptions = ref<CleanExecuteOptions>({
   cleanResetItems: false,
   cleanAceDirs: true
 })
+/** 劫持 DLL 逐文件勾选：key 是文件绝对路径 */
+const hijackChecked = ref<Record<string, boolean>>({})
+
+/** 各来源分组的展示配置 */
+const HIJACK_ORIGIN_META: Record<
+  string,
+  { label: string; hintKey: string; tagType: 'success' | 'warning' | 'info' | 'error' }
+> = {
+  'skin-tool': { label: '换肤工具', hintKey: 'skinSwap.clean.originSkinTool', tagType: 'success' },
+  official: { label: 'Riot 官方', hintKey: 'skinSwap.clean.originOfficial', tagType: 'info' },
+  tencent: { label: '腾讯系组件', hintKey: 'skinSwap.clean.originTencent', tagType: 'warning' },
+  unknown: { label: '来源不明', hintKey: 'skinSwap.clean.originUnknown', tagType: 'error' }
+}
+
+/** 劫持 DLL 按来源分组（official 组整组锁死不可选） */
+const hijackGroups = computed(() => {
+  const scan = cleanScan.value
+  if (!scan) return []
+  const order: string[] = ['skin-tool', 'official', 'tencent', 'unknown']
+  const groups = order
+    .map((origin) => ({
+      origin,
+      meta: HIJACK_ORIGIN_META[origin],
+      items: scan.hijackDlls.filter((item) => (item.origin || 'unknown') === origin)
+    }))
+    .filter((group) => group.items.length > 0)
+  return groups
+})
+
+function initHijackChecked(scan: CleanScanResult): void {
+  const next: Record<string, boolean> = {}
+  for (const item of scan.hijackDlls) {
+    // 默认只勾已识别为换肤工具来源的；official/tencent/unknown 一律默认不勾
+    next[item.path] = item.origin === 'skin-tool'
+  }
+  hijackChecked.value = next
+}
+
+const selectedHijackPaths = computed(() =>
+  Object.entries(hijackChecked.value)
+    .filter(([, checked]) => checked)
+    .map(([path]) => path)
+)
 
 function formatSize(bytes: number): string {
   if (!bytes || bytes <= 0) return '0 B'
@@ -833,7 +898,7 @@ const cleanCategories = computed<CleanCategory[]>(() => {
   if (!scan) return []
   const build = (
     key: string,
-    option: keyof CleanExecuteOptions,
+    option: CleanCategory['option'],
     label: string,
     hint: string,
     items: CleanScanResult['hijackDlls']
@@ -847,7 +912,6 @@ const cleanCategories = computed<CleanCategory[]>(() => {
     preview: items.slice(0, 3).map((item) => item.label).join('、')
   })
   return [
-    build('hijack', 'cleanHijackDlls', t('skinSwap.clean.hijack'), '', scan.hijackDlls),
     build('safe', 'cleanSafeItems', t('skinSwap.clean.safe'), '', scan.safeItems),
     build('reset', 'cleanResetItems', t('skinSwap.clean.reset'), t('skinSwap.clean.resetHint'), scan.resetItems),
     build('ace', 'cleanAceDirs', t('skinSwap.clean.ace'), '', scan.aceDirs)
@@ -857,7 +921,9 @@ const cleanCategories = computed<CleanCategory[]>(() => {
 async function onCleanScan(): Promise<void> {
   cleanBusy.value = true
   try {
-    cleanScan.value = await skinSwap.scanClean()
+    const scan = await skinSwap.scanClean()
+    cleanScan.value = scan
+    initHijackChecked(scan)
     cleanResult.value = null
   } catch {
     cleanScan.value = null
@@ -869,7 +935,12 @@ async function onCleanExecute(): Promise<void> {
   if (!cleanScan.value) return
   cleanExecuting.value = true
   try {
-    cleanResult.value = await skinSwap.executeClean({ ...cleanOptions.value })
+    cleanResult.value = await skinSwap.executeClean({
+      ...cleanOptions.value,
+      // 劫持 DLL 走逐文件清单；一个都没勾就相当于不清 DLL
+      cleanHijackDlls: selectedHijackPaths.value.length > 0,
+      hijackPaths: selectedHijackPaths.value
+    })
   } catch {
     message.warning(t('skinSwap.clean.executeFailed'))
   } finally {
@@ -2170,6 +2241,71 @@ onUnmounted(() => {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 8px;
+}
+
+.sk-clean-hijack {
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border: 1px dashed var(--divider-color, rgba(255, 255, 255, 0.12));
+  border-radius: 10px;
+}
+
+.sk-clean-hijack__title {
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.sk-clean-hijack__group + .sk-clean-hijack__group {
+  margin-top: 8px;
+}
+
+.sk-clean-hijack__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.sk-clean-hijack__hint {
+  font-size: 11px;
+  color: var(--text-color-3, #888);
+}
+
+.sk-clean-hijack__item {
+  display: flex;
+  width: 100%;
+  margin: 2px 0;
+}
+
+.sk-clean-hijack__item :deep(.n-checkbox__label) {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.sk-clean-hijack__path {
+  font-family: monospace;
+  font-size: 11px;
+  flex: none;
+}
+
+.sk-clean-hijack__source {
+  font-size: 11px;
+  color: var(--text-color-3, #888);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+}
+
+.sk-clean-hijack__size {
+  font-size: 11px;
+  color: var(--text-color-3, #888);
+  flex: none;
 }
 
 .sk-clean-group {

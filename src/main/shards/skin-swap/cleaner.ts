@@ -1,7 +1,11 @@
 // 清理其他换肤软件残留：修 ACE（ACE 反作弊）扫到劫持 DLL 判作弊导致游戏起不来的问题。
 // 语义对齐 py 版 webui_routes.pyc 的 clean_preview / clean_action / _clean_targets / _clean_scan_dir，
 // 但按危险等级做三级分级，默认只清安全的（劫持 DLL + 日志），重置级必须用户显式勾选。
-import { execFileSync } from 'node:child_process'
+import { execFile, execFileSync } from 'node:child_process'
+import { promisify } from 'node:util'
+
+const execFileAsync = promisify(execFile)
+
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -9,7 +13,8 @@ import type {
   CleanExecuteOptions,
   CleanExecuteResult,
   CleanScanResult,
-  CleanTargetItem
+  CleanTargetItem,
+  HijackDllOrigin
 } from '@shared/shards/skin-swap'
 
 import { checkGameRunning } from './modtools'
@@ -57,11 +62,21 @@ export const ACE_DIRS: readonly string[] = [
   'C:\\ProgramData\\AntiCheatExpert'
 ]
 
+/** 单个 DLL 的签名/版本信息（PowerShell 读取或测试注入） */
+export interface HijackDllSignature {
+  signer: string
+  company: string
+  product: string
+  description: string
+}
+
 export interface CleanerDeps {
   /** 可注入的运行检测（单测用）；默认 checkGameRunning */
   isGameRunning?: () => boolean
   /** 删除实现（单测断言用）；默认 fs.rmSync */
   removePath?: (target: string) => void
+  /** 签名读取实现（单测注入用）；默认 PowerShell 批量读取 */
+  readSignatures?: (paths: string[]) => Promise<Map<string, HijackDllSignature>>
 }
 
 function isWithin(target: string, root: string): boolean {
@@ -141,17 +156,117 @@ function hijackDllName(name: string): boolean {
   return HIJACK_DLL_NAMES.includes(name.toLowerCase())
 }
 
-function listHijackDlls(installRoot: string): CleanTargetItem[] {
-  const items: CleanTargetItem[] = []
+/**
+ * DLL 来源识别：读数字签名 + PE 版本信息，把劫持 DLL 归到四类来源。
+ * 识别不了的标 unknown 并默认不勾——外挂脚本也可能用这些名字注入，不能替用户决定删不删。
+ */
+export function classifyDllOrigin(
+  signer: string,
+  company: string,
+  product: string,
+  description: string
+): HijackDllOrigin {
+  const text = `${signer} ${company} ${product} ${description}`.toLowerCase()
+  if (text.includes('riot games') || text.includes('riot')) {
+    return 'official'
+  }
+  if (text.includes('pengu')) {
+    return 'skin-tool'
+  }
+  if (text.includes('tencent') || text.includes('腾讯') || text.includes('wegame')) {
+    return 'tencent'
+  }
+  return 'unknown'
+}
+
+// eslint-disable-next-line @typescript-eslint/no-empty-interface
+interface DllSignatureInfo extends HijackDllSignature {}
+
+/**
+ * 批量读 DLL 签名信息（一次 PowerShell 进程搞定，逐条 tab 分隔）。
+ * 非 Windows / PowerShell 失败时返回空 Map，调用方按 unknown 兜底。
+ */
+async function readDllSignatures(paths: string[]): Promise<Map<string, HijackDllSignature>> {
+  const result = new Map<string, DllSignatureInfo>()
+  if (process.platform !== 'win32' || !paths.length) {
+    return result
+  }
+  // 每条路径一个命令段；字段用 tab（[char]9）分隔，避免路径含空格干扰
+  const seg = (p: string): string => {
+    const q = p.replace(/'/g, "''")
+    return (
+      `$i = Get-Item -LiteralPath '${q}'; ` +
+      `$s = Get-AuthenticodeSignature -LiteralPath '${q}' -ErrorAction SilentlyContinue; ` +
+      `Write-Output (@($i.FullName, $s.SignerCertificate.Subject, ` +
+      `$i.VersionInfo.CompanyName, $i.VersionInfo.ProductName, ` +
+      `$i.VersionInfo.FileDescription) -join ([string][char]9))`
+    )
+  }
+  const script =
+    '$OutputEncoding = [Console]::OutputEncoding = [Text.Encoding]::UTF8; ' + paths.map(seg).join('; ')
+  try {
+    const { stdout } = await execFileAsync(
+      'powershell.exe',
+      ['-NoProfile', '-NonInteractive', '-Command', script],
+      { timeout: 20_000, maxBuffer: 4 * 1024 * 1024 }
+    )
+    for (const line of stdout.split(/\r?\n/)) {
+      const parts = line.split('\t')
+      if (parts.length < 5) continue
+      const [full, signer, company, product, description] = parts
+      if (full && full.toLowerCase().endsWith('.dll')) {
+        result.set(full.toLowerCase(), {
+          signer: signer || '',
+          company: company || '',
+          product: product || '',
+          description: description || ''
+        })
+      }
+    }
+  } catch {
+    // PowerShell 不可用/超时：全部按 unknown 处理
+  }
+  return result
+}
+
+/** 签名信息转展示文本：签了名给签名者，没签名标注「无数字签名」 */
+function describeSource(info: DllSignatureInfo | undefined): string {
+  if (!info) {
+    return '未识别（签名读取不可用）'
+  }
+  const signer = info.signer.trim()
+  if (signer) {
+    return signer
+  }
+  const meta = [info.company, info.product, info.description].map((s) => s.trim()).filter(Boolean)
+  return meta.length ? `无数字签名（${meta.join(' / ')}）` : '无数字签名、无版本信息'
+}
+
+async function listHijackDlls(
+  installRoot: string,
+  deps: CleanerDeps = {}
+): Promise<CleanTargetItem[]> {
+  const found: { label: string; full: string }[] = []
   for (const sub of ['Game', 'LeagueClient']) {
     for (const entry of firstLevelEntries(path.join(installRoot, sub))) {
       if (entry.isFile() && hijackDllName(entry.name)) {
         const full = path.join(installRoot, sub, entry.name)
-        items.push(fileItem(`${sub}/${entry.name}`, full))
+        found.push({ label: `${sub}/${entry.name}`, full })
       }
     }
   }
-  return items
+  if (!found.length) {
+    return []
+  }
+  const readSignatures = deps.readSignatures ?? readDllSignatures
+  const signatures = await readSignatures(found.map((f) => f.full))
+  return found.map((f) => {
+    const info = signatures.get(f.full.toLowerCase())
+    const origin = info
+      ? classifyDllOrigin(info.signer, info.company, info.product, info.description)
+      : 'unknown'
+    return { ...fileItem(f.label, f.full), origin, source: describeSource(info) }
+  })
 }
 
 function listSafeItems(installRoot: string): CleanTargetItem[] {
@@ -203,9 +318,12 @@ function listAceDirs(): CleanTargetItem[] {
   return ACE_DIRS.filter((dir) => fs.existsSync(dir)).map((dir) => dirItem(dir, dir))
 }
 
-export function scanCleanTargets(gameDirectory: string): CleanScanResult {
+export async function scanCleanTargets(
+  gameDirectory: string,
+  deps: CleanerDeps = {}
+): Promise<CleanScanResult> {
   const installRoot = installRootOf(gameDirectory)
-  const hijackDlls = listHijackDlls(installRoot)
+  const hijackDlls = await listHijackDlls(installRoot, deps)
   const safeItems = listSafeItems(installRoot)
   const resetItems = listResetItems(installRoot)
   const aceDirs = listAceDirs()
@@ -217,8 +335,10 @@ export function scanCleanTargets(gameDirectory: string): CleanScanResult {
 }
 
 /**
- * 按勾选项执行清理。安全网：所有待删路径 resolve 后必须位于安装根或 ACE 目录内，
- * 越界项直接拒绝并计入 failed，不删除。
+ * 按勾选项执行清理。安全网：
+ * 1. 所有待删路径 resolve 后必须位于安装根或 ACE 目录内，越界项直接拒绝并计入 failed；
+ * 2. Riot 官方签名的 DLL 强制跳过（即使被勾选也不删，官方文件删了游戏起不来）；
+ * 3. 劫持 DLL 走 hijackPaths 白名单（UI 按来源分组勾选后传入选中路径），只删名单内的。
  * 游戏运行中直接返回失败（劫持 DLL 被占用删不掉，且运行中清理毫无意义）。
  */
 export async function executeClean(
@@ -248,10 +368,28 @@ export async function executeClean(
   }
 
   const allowedRoots = [installRoot, ...ACE_DIRS]
-  const scan = scanCleanTargets(gameDirectory)
+  const scan = await scanCleanTargets(gameDirectory, deps)
   const targets: CleanTargetItem[] = []
   if (options.cleanHijackDlls) {
-    targets.push(...scan.hijackDlls)
+    if (options.hijackPaths?.length) {
+      // 按用户勾选的文件清单清理；名单外的一律不碰
+      for (const selected of options.hijackPaths) {
+        const resolved = path.resolve(selected)
+        const item = scan.hijackDlls.find((d) => path.resolve(d.path) === resolved)
+        if (!item) {
+          logs.push(`忽略名单外路径：${selected}`)
+          continue
+        }
+        if (item.origin === 'official') {
+          logs.push(`跳过官方签名文件（不建议删除）：${item.label}`)
+          continue
+        }
+        targets.push(item)
+      }
+    } else {
+      // 兼容旧布尔勾选：只清已识别为换肤工具来源的，unknown 不删
+      targets.push(...scan.hijackDlls.filter((item) => item.origin === 'skin-tool'))
+    }
   }
   if (options.cleanSafeItems) {
     targets.push(...scan.safeItems)

@@ -99,7 +99,20 @@ export interface CleanTargetItem {
   size: number
   fileCount?: number
   dirCount?: number
+  /** 劫持 DLL 来源识别结果（仅 hijackDlls 里的文件携带） */
+  origin?: HijackDllOrigin
+  /** 签名者 / 版本信息的展示文本 */
+  source?: string
 }
+
+/**
+ * 劫持 DLL 来源分类：
+ * - skin-tool：数字签名识别为换肤工具（如 PenguLoader / 小鲸鱼客户端皮肤解锁），默认勾选
+ * - official：Riot 官方签名文件，强制保护不删
+ * - tencent：腾讯系组件（WeGame 等），默认不勾、建议保留
+ * - unknown：识别不了来源——外挂脚本也可能用这些名字注入，默认不勾、由用户决定
+ */
+export type HijackDllOrigin = 'skin-tool' | 'official' | 'tencent' | 'unknown'
 
 export interface CleanScanResult {
   gameDirectory: string
@@ -116,6 +129,11 @@ export interface CleanScanResult {
 
 export interface CleanExecuteOptions {
   cleanHijackDlls: boolean
+  /**
+   * 劫持 DLL 精确清单：UI 按来源分组勾选后传入选中文件路径。
+   * 传入时只删清单内且存在于扫描结果中的文件；不传时只清已识别为换肤工具来源的。
+   */
+  hijackPaths?: string[]
   cleanSafeItems: boolean
   /** 重置级清理依赖客户端文件校验自修复，必须用户显式勾选 */
   cleanResetItems: boolean

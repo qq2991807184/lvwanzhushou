@@ -348,7 +348,7 @@ export class SkinSwapIpcHandlers {
     }
   }
 
-  private _scanClean(): CleanScanResult {
+  private async _scanClean(): Promise<CleanScanResult> {
     const status = this._gameDirectory.status()
     if (!status.directory) {
       return {
@@ -375,6 +375,9 @@ export class SkinSwapIpcHandlers {
     }
     const result = await executeClean(status.directory, {
       cleanHijackDlls: options?.cleanHijackDlls === true,
+      hijackPaths: Array.isArray(options?.hijackPaths)
+        ? options.hijackPaths.map((p) => String(p))
+        : undefined,
       cleanSafeItems: options?.cleanSafeItems === true,
       cleanResetItems: options?.cleanResetItems === true,
       cleanAceDirs: options?.cleanAceDirs === true
