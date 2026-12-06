@@ -1,9 +1,9 @@
 <template>
   <ChampionBenchPanel />
+  <HksTierPanel v-if="lcs.isConnected" />
   <AutomationPlan />
   <SkinPickerPanel v-if="windowStore.settings.showSkinSelector && lcs.isConnected" />
   <ChampSelectOperations />
-  <HksTierPanel v-if="lcs.isConnected" />
 </template>
 
 <script setup lang="ts">
