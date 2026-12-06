@@ -103,6 +103,8 @@ export interface CleanTargetItem {
   origin?: HijackDllOrigin
   /** 签名者 / 版本信息的展示文本 */
   source?: string
+  /** 隐藏/系统属性（正规游戏文件不会隐藏自己，非法注入的强特征） */
+  hidden?: boolean
 }
 
 /**

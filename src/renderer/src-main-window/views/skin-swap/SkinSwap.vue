@@ -461,6 +461,7 @@
               @update:checked="(value: boolean) => (hijackChecked[item.path] = value)"
             >
               <span class="sk-clean-hijack__path">{{ item.label }}</span>
+              <NTag v-if="item.hidden" size="tiny" type="error" round>隐藏属性</NTag>
               <span class="sk-clean-hijack__source">{{ item.source }}</span>
               <span class="sk-clean-hijack__size">{{ formatSize(item.size) }}</span>
             </NCheckbox>
@@ -868,8 +869,11 @@ const hijackGroups = computed(() => {
 function initHijackChecked(scan: CleanScanResult): void {
   const next: Record<string, boolean> = {}
   for (const item of scan.hijackDlls) {
-    // 默认只勾已识别为换肤工具来源的；official/tencent/unknown 一律默认不勾
-    next[item.path] = item.origin === 'skin-tool'
+    // 默认勾：已识别的换肤工具来源；或「无签名 + 隐藏属性」的 DLL（正规游戏文件不会隐藏自己，
+    // 这是注入工具的强特征）。其余（有签名的腾讯组件、来源不明但有签名的）留给用户决定
+    next[item.path] =
+      item.origin === 'skin-tool' ||
+      (item.hidden === true && (item.source || '').includes('无数字签名'))
   }
   hijackChecked.value = next
 }

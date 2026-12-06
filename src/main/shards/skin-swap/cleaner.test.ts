@@ -44,7 +44,15 @@ const SIGNATURES: Record<string, HijackDllSignature> = {
     description: 'Riot network helper'
   },
   // version.dll 被检查过但没有签名（字段全空）→ unknown + 无数字签名
-  'version.dll': { signer: '', company: '', product: '', description: '' }
+  'version.dll': { signer: '', company: '', product: '', description: '' },
+  // 有第三方签名但带隐藏/系统属性 → 强制降级 unknown
+  'mystery.dll': {
+    signer: 'CN=Some Vendor',
+    company: 'Some Vendor',
+    product: '',
+    description: '',
+    attributes: 'Hidden, System, Archive'
+  }
 }
 
 const testDeps = (extra: Partial<CleanerDeps> = {}): CleanerDeps => ({
@@ -63,9 +71,10 @@ const testDeps = (extra: Partial<CleanerDeps> = {}): CleanerDeps => ({
 function setupFixture(): string {
   // Game/Logs 固定清理目录（目录存在才列入 safeItems）
   fs.mkdirSync(path.join(tempRoot, 'Game', 'Logs'), { recursive: true })
-  // Game/：劫持 DLL + 官方目录 + 日志文件
+  // Game/：可疑 DLL + 官方目录 + 日志文件
   writeFile('Game/d3d9.dll', 2048)
   writeFile('Game/netbios.DLL', 1024)
+  writeFile('Game/mystery.dll', 777)
   writeFile('Game/config/game.cfg', 32)
   writeFile('Game/data/spell.fsb', 4096)
   writeFile('Game/Log.txt', 16)
@@ -100,22 +109,26 @@ describe('classifyDllOrigin 来源识别', () => {
 })
 
 describe('scanCleanTargets 三级分级 + 来源标注', () => {
-  it('劫持 DLL 只列 Game/ 与 LeagueClient/ 一级、大小写不敏感、带来源', async () => {
+  it('可疑 DLL：非官方签名全列，官方签名跳过，隐藏属性降级 unknown', async () => {
     setupFixture()
     const result = await scanCleanTargets(path.join(tempRoot, 'Game'), testDeps())
-    const labels = result.hijackDlls.map((item) => item.label)
-    expect(labels).toContain('Game/d3d9.dll')
-    expect(labels).toContain('Game/netbios.DLL')
-    expect(labels).toContain('LeagueClient/version.dll')
-    expect(result.hijackDlls).toHaveLength(3)
-    // 来源识别：d3d9→skin-tool，netbios(Riot 签名)→official，version(无签名)→unknown
     const byLabel = Object.fromEntries(result.hijackDlls.map((item) => [item.label, item]))
+    // Pengu 签名 → skin-tool
     expect(byLabel['Game/d3d9.dll'].origin).toBe('skin-tool')
-    expect(byLabel['Game/netbios.DLL'].origin).toBe('official')
+    // 无签名 → unknown + 无数字签名说明
     expect(byLabel['LeagueClient/version.dll'].origin).toBe('unknown')
     expect(byLabel['LeagueClient/version.dll'].source).toContain('无数字签名')
-    // 不递归：一级之外的同名文件不列
-    expect(labels.every((label) => label.includes('/'))).toBe(true)
+    // Riot 签名的 netbios.DLL 是游戏自带 → 不列
+    expect(byLabel['Game/netbios.DLL']).toBeUndefined()
+    // 有第三方签名但带隐藏属性 → 强制降级 unknown + 标注
+    expect(byLabel['Game/mystery.dll'].hidden).toBe(true)
+    expect(byLabel['Game/mystery.dll'].origin).toBe('unknown')
+    expect(byLabel['Game/mystery.dll'].source).toContain('隐藏/系统属性')
+    expect(result.hijackDlls).toHaveLength(3)
+    // 一级目录之外的 .dll 不列
+    for (const item of result.hijackDlls) {
+      expect(item.label.startsWith('Game/') || item.label.startsWith('LeagueClient/')).toBe(true)
+    }
   })
 
   it('safeItems：固定 CLEAN_DIRS（存在才列）+ Game/LeagueClient 一级 .log/.dmp/.tmp', async () => {
@@ -213,9 +226,9 @@ describe('executeClean', () => {
       cleanResetItems: false,
       cleanAceDirs: false
     }, testDeps())
-    // official 强制保护：勾了也不删，记日志跳过
+    // official 签名的 netbios 不在可疑清单里 → 按名单外跳过
     expect(fs.existsSync(netbiosDll)).toBe(true)
-    expect(result.logs.some((line) => line.includes('官方签名文件'))).toBe(true)
+    expect(result.logs.some((line) => line.includes('名单外'))).toBe(true)
     // unknown 的 version.dll 用户明确勾选 → 删
     expect(fs.existsSync(versionDll)).toBe(false)
     expect(result.removed).toBe(1)

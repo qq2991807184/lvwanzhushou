@@ -68,6 +68,8 @@ export interface HijackDllSignature {
   company: string
   product: string
   description: string
+  /** Windows 文件属性串（含 Hidden/System 即视为隐藏文件，正规游戏文件不会带） */
+  attributes?: string
 }
 
 export interface CleanerDeps {
@@ -152,10 +154,6 @@ function installRootOf(gameDirectory: string): string {
   return path.basename(resolved).toLowerCase() === 'game' ? path.dirname(resolved) : resolved
 }
 
-function hijackDllName(name: string): boolean {
-  return HIJACK_DLL_NAMES.includes(name.toLowerCase())
-}
-
 /**
  * DLL 来源识别：读数字签名 + PE 版本信息，把劫持 DLL 归到四类来源。
  * 识别不了的标 unknown 并默认不勾——外挂脚本也可能用这些名字注入，不能替用户决定删不删。
@@ -204,7 +202,7 @@ async function readDllSignatures(paths: string[]): Promise<Map<string, HijackDll
       `$s = Get-AuthenticodeSignature -LiteralPath '${q}' -ErrorAction SilentlyContinue; ` +
       `Write-Output (@($i.FullName, $s.SignerCertificate.Subject, ` +
       `$i.VersionInfo.CompanyName, $i.VersionInfo.ProductName, ` +
-      `$i.VersionInfo.FileDescription) -join ([string][char]9))`
+      `$i.VersionInfo.FileDescription, $i.Attributes) -join ([string][char]9))`
     )
   }
   const script =
@@ -218,13 +216,14 @@ async function readDllSignatures(paths: string[]): Promise<Map<string, HijackDll
     for (const line of stdout.split(/\r?\n/)) {
       const parts = line.split('\t')
       if (parts.length < 5) continue
-      const [full, signer, company, product, description] = parts
+      const [full, signer, company, product, description, attributes] = parts
       if (full && full.toLowerCase().endsWith('.dll')) {
         result.set(full.toLowerCase(), {
           signer: signer || '',
           company: company || '',
           product: product || '',
-          description: description || ''
+          description: description || '',
+          attributes: attributes || ''
         })
       }
     }
@@ -251,10 +250,12 @@ async function listHijackDlls(
   installRoot: string,
   deps: CleanerDeps = {}
 ): Promise<CleanTargetItem[]> {
+  // 按签名判定，不按文件名名单：Game/LeagueClient 一级目录下的所有 DLL，
+  // 官方（Riot/微软）签名且无隐藏属性 → 游戏自带，跳过；其余一律列为可疑。
   const found: { label: string; full: string }[] = []
   for (const sub of ['Game', 'LeagueClient']) {
     for (const entry of firstLevelEntries(path.join(installRoot, sub))) {
-      if (entry.isFile() && hijackDllName(entry.name)) {
+      if (entry.isFile() && entry.name.toLowerCase().endsWith('.dll')) {
         const full = path.join(installRoot, sub, entry.name)
         found.push({ label: `${sub}/${entry.name}`, full })
       }
@@ -265,13 +266,25 @@ async function listHijackDlls(
   }
   const readSignatures = deps.readSignatures ?? readDllSignatures
   const signatures = await readSignatures(found.map((f) => f.full))
-  return found.map((f) => {
+  const items: CleanTargetItem[] = []
+  for (const f of found) {
     const info = signatures.get(f.full.toLowerCase())
     const origin = info
       ? classifyDllOrigin(info.signer, info.company, info.product, info.description)
       : 'unknown'
-    return { ...fileItem(f.label, f.full), origin, source: describeSource(info) }
-  })
+    // 隐藏/系统属性是非法注入的强特征（正规游戏文件不会隐藏自己）：即使有签名也降级为 unknown
+    const hidden = /hidden|system/i.test(info?.attributes ?? '')
+    if (origin === 'official' && !hidden) {
+      continue
+    }
+    items.push({
+      ...fileItem(f.label, f.full),
+      origin: hidden ? 'unknown' : origin,
+      source: hidden ? `${describeSource(info)}（隐藏/系统属性）` : describeSource(info),
+      hidden: hidden || undefined
+    })
+  }
+  return items
 }
 
 function listSafeItems(installRoot: string): CleanTargetItem[] {

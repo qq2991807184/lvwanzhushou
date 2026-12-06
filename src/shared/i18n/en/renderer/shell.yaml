@@ -360,17 +360,17 @@ skinSwap:
     chromaBadge: '{{count}} chromas'
   clean:
     title: Clean leftovers of other skin tools
-    subtitle: Other skin tools drop hijack DLLs like d3d9.dll / netbios.dll / version.dll into the League directory; ACE anti-cheat may flag them as cheats and the game won't start. One click to clean them up.
+    subtitle: Any DLL without an official signature (injectors, unsigned or hidden files) gets flagged; ACE anti-cheat may flag them as cheats and the game won't start. One click to clean them up.
     scan: Scan
     scanning: Scanning…
     execute: Clean up
     executing: Cleaning…
     hijack: Hijack DLLs
-    hijackGroupTitle: Hijack DLLs (grouped by detected source, select individually)
+    hijackGroupTitle: Suspicious DLLs (non-official signature / hidden attribute, select individually)
     originSkinTool: Left by skin tools, checked by default
     originOfficial: Signed by Riot/Microsoft (official or system files shipped with the game), protected and cannot be removed
     originTencent: Tencent components (WeGame etc.), unchecked by default
-    originUnknown: Unidentified source (possibly another tool), unchecked by default — decide yourself
+    originUnknown: Non-official signature (unsigned injectors and hidden files are checked by default; decide for the rest)
     safe: Logs & caches
     reset: Reset-level
     resetHint: Relies on client file validation self-repair, unchecked by default
