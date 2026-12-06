@@ -186,6 +186,7 @@ navigation:
       automation: Automation
       toolkit: Toolkit
       hks: HKS Guide
+      skinSwap: In-Game Skin Swap
       test: Test
     status:
       respawned: Respawned
@@ -267,3 +268,50 @@ hksGuide:
   noAugment: No matching augment
   recommendHeroes: Recommended Champions
   versionChanges: Version Changes
+skinSwap:
+  title: In-Game Skin Swap
+  subtitle: Browse collected champion skins and apply them directly in game
+  enabled: Enabled
+  disabled: Disabled
+  disabledHint: Skin swapping is disabled, enable it first
+  refresh: Refresh
+  loadFailed: Failed to load skin-swap data
+  ready: Ready
+  notReady: Not ready
+  gameRunning: Game running
+  gameNotRunning: Game not running
+  counters: Champions {{champions}} · Skins {{skins}} · Skills {{skills}}
+  directoryPlaceholder: Enter the LoL client install directory
+  detectDirectory: Auto detect
+  setDirectory: Set directory
+  directoryDetected: Game directory detected
+  directorySaved: Game directory updated
+  directoryInvalid: Invalid game directory
+  searchChampion: Search champions
+  searchSkin: Search skins
+  noChampion: No matching champion
+  noSkin: No matching skin
+  allSkins: All skins
+  skinCount: '{{count}} skins'
+  apply: Apply
+  reapply: Reapply
+  applied: Applied
+  unapply: Revert
+  applySuccess: Skin applied
+  applyFailed: Failed to apply skin
+  unapplySuccess: Skin reverted
+  unapplyFailed: Failed to revert skin
+  toggleUnsupported: The main process does not support toggling yet
+  logs: Logs
+  noLogs: No logs yet
+  inGame:
+    title: In-Game Skin Swap
+    remembered: Remembered skins
+    noRemembered: No remembered skins yet
+    currentChampion: Skins for current champion
+    noCandidates: No skins available
+    search: Filter skins
+    unapply: Revert
+    remember: Remember
+    rememberedAdded: Added to remembered skins
+    unknownChampion: Unknown champion

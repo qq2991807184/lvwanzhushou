@@ -32,6 +32,7 @@ import { RespawnTimerMain } from '@main/shards/respawn-timer'
 import { RiotClientMain } from '@main/shards/riot-client'
 import { SavedPlayerMain } from '@main/shards/saved-player'
 import { SelfUpdateMain } from '@main/shards/self-update'
+import { SkinSwapMain } from '@main/shards/skin-swap'
 import { SettingFactoryMain } from '@main/shards/setting-factory'
 import { SgpMain } from '@main/shards/sgp'
 import { StatisticsMain } from '@main/shards/statistics'
@@ -348,6 +349,7 @@ export function bootstrap() {
     manager.use(RespawnTimerMain)
     manager.use(SavedPlayerMain)
     manager.use(HksMain)
+    manager.use(SkinSwapMain)
     manager.use(SgpMain)
     manager.use(StatisticsMain)
 

@@ -18,6 +18,7 @@ import { LoggerRenderer } from '@renderer-shared/shards/logger'
 import { PiniaMobxUtilsRenderer } from '@renderer-shared/shards/pinia-mobx-utils'
 import { SettingUtilsRenderer } from '@renderer-shared/shards/setting-utils'
 import { SetupInAppScopeRenderer } from '@renderer-shared/shards/setup-in-app-scope'
+import { SkinSwapRenderer } from '@renderer-shared/shards/skin-swap'
 import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
 import { ChampionDataRenderer } from '@secondary-window/shards/champion-data'
 
@@ -52,6 +53,7 @@ manager.use(LoggerRenderer)
 manager.use(PiniaMobxUtilsRenderer)
 manager.use(SettingUtilsRenderer)
 manager.use(SetupInAppScopeRenderer)
+manager.use(SkinSwapRenderer)
 manager.use(WindowManagerRenderer)
 
 export { manager }

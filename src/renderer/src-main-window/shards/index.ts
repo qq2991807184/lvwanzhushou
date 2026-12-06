@@ -26,6 +26,7 @@ import { RespawnTimerRenderer } from '@renderer-shared/shards/respawn-timer'
 import { RiotClientRenderer } from '@renderer-shared/shards/riot-client'
 import { SavedPlayerRenderer } from '@renderer-shared/shards/saved-player'
 import { SelfUpdateRenderer } from '@renderer-shared/shards/self-update'
+import { SkinSwapRenderer } from '@renderer-shared/shards/skin-swap'
 import { SettingUtilsRenderer } from '@renderer-shared/shards/setting-utils'
 import { SetupInAppScopeRenderer } from '@renderer-shared/shards/setup-in-app-scope'
 import { SgpRenderer } from '@renderer-shared/shards/sgp'
@@ -71,6 +72,7 @@ manager.use(RiotClientRenderer)
 manager.use(SavedPlayerRenderer)
 manager.use(SelfHostedLcuDataRenderer)
 manager.use(SelfUpdateRenderer)
+manager.use(SkinSwapRenderer)
 manager.use(SettingUtilsRenderer)
 manager.use(SetupInAppScopeRenderer)
 manager.use(SgpRenderer)

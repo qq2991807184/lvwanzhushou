@@ -185,6 +185,7 @@ navigation:
       automation: 自动操作
       toolkit: 工具集
       hks: 海斗攻略
+      skinSwap: 游戏内换肤
       test: 测试
     status:
       respawned: 已复活
@@ -266,3 +267,50 @@ hksGuide:
   noAugment: 没有匹配的海克斯
   recommendHeroes: 推荐英雄
   versionChanges: 版本改动
+skinSwap:
+  title: 游戏内换肤
+  subtitle: 管理已收录的英雄皮肤，并在游戏内直接应用
+  enabled: 已启用
+  disabled: 已关闭
+  disabledHint: 换肤总开关已关闭，请先在设置页开启
+  refresh: 刷新
+  loadFailed: 加载换肤数据失败
+  ready: 已就绪
+  notReady: 未就绪
+  gameRunning: 游戏运行中
+  gameNotRunning: 游戏未运行
+  counters: 英雄 {{champions}} · 皮肤 {{skins}} · 技能 {{skills}}
+  directoryPlaceholder: 输入 LoL 客户端安装目录
+  detectDirectory: 自动检测
+  setDirectory: 设置目录
+  directoryDetected: 已检测到游戏目录
+  directorySaved: 游戏目录已更新
+  directoryInvalid: 游戏目录无效
+  searchChampion: 搜索英雄
+  searchSkin: 搜索皮肤
+  noChampion: 没有匹配的英雄
+  noSkin: 没有匹配的皮肤
+  allSkins: 全部皮肤
+  skinCount: 共 {{count}} 款皮肤
+  apply: 应用
+  reapply: 重新应用
+  applied: 已应用
+  unapply: 撤销换肤
+  applySuccess: 换肤已应用
+  applyFailed: 应用换肤失败
+  unapplySuccess: 已撤销换肤
+  unapplyFailed: 撤销换肤失败
+  toggleUnsupported: 主进程暂不支持切换总开关
+  logs: 运行日志
+  noLogs: 暂无日志
+  inGame:
+    title: 游戏内换肤
+    remembered: 已记忆的皮肤
+    noRemembered: 暂无记忆的皮肤
+    currentChampion: 当前英雄皮肤
+    noCandidates: 暂无可用皮肤
+    search: 筛选皮肤
+    unapply: 撤销
+    remember: 记忆
+    rememberedAdded: 已加入记忆列表
+    unknownChampion: 未知英雄

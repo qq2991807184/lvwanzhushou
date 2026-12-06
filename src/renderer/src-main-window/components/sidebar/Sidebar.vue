@@ -57,6 +57,7 @@ import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
 import { ToolFilled as ToolFilledIcon } from '@vicons/antd'
 import {
   AnimalRabbit28Filled as AnimalRabbit28FilledIcon,
+  Color24Filled as Color24FilledIcon,
   Flash20Filled as Flash20FilledIcon,
   Games24Filled as Games24FilledIcon
 } from '@vicons/fluent'
@@ -198,6 +199,11 @@ const menu = computed(() => {
       key: 'hks',
       icon: renderIcon(BookIcon),
       name: t('navigation.sidebar.menu.hks')
+    },
+    {
+      key: 'skin-swap',
+      icon: renderIcon(Color24FilledIcon),
+      name: t('navigation.sidebar.menu.skinSwap')
     },
     {
       key: 'test',

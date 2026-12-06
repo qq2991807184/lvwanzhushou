@@ -4,6 +4,7 @@ import Automation from '@main-window/views/automation/Automation.vue'
 import HksGuide from '@main-window/views/hks-guide/HksGuide.vue'
 import OngoingGame from '@main-window/views/ongoing-game/OngoingGame.vue'
 import PlayerTabs from '@main-window/views/player-tabs/PlayerTabs.vue'
+import SkinSwap from '@main-window/views/skin-swap/SkinSwap.vue'
 import Test from '@main-window/views/test/Test.vue'
 import Toolkit from '@main-window/views/toolkit/Toolkit.vue'
 
@@ -40,6 +41,11 @@ const router = createRouter({
       name: 'hks',
       path: '/hks',
       component: HksGuide
+    },
+    {
+      name: 'skin-swap',
+      path: '/skin-swap',
+      component: SkinSwap
     },
     {
       name: 'test',
