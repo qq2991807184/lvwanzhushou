@@ -53,7 +53,11 @@ function readResponse(file: string): Response {
  * - /api/* 等其余路径在 hks-web 目录下不存在 → 404，由原版代码静默处理
  */
 export function createHksWebDomainHandler(): AkariProtocolDomainHandler {
-  return async (uri: string) => {
+  return async (rawUri: string) => {
+    // 原版代码 fetch 会带缓存参数（?_hks_ts=...），必须先剥掉查询串
+    const queryIndex = rawUri.indexOf('?')
+    const uri = queryIndex === -1 ? rawUri : rawUri.slice(0, queryIndex)
+
     if (uri.startsWith('hks/data/')) {
       const file = safeJoin(resolveResource('hks-data', ''), uri.slice('hks/data/'.length))
       if (!file) return new Response('Forbidden', { status: 403 })
