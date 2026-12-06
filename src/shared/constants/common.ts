@@ -1,4 +1,8 @@
-export const LEAGUE_AKARI_GITHUB = 'https://github.com/LeagueAkari/LeagueAkari'
+/** 项目仓库地址。改名后指向自己的复刻仓库，关于页 / 标题栏 / 外链提示都用它。 */
+export const LEAGUE_AKARI_GITHUB = 'https://github.com/qq2991807184/lvwanzhushou'
+
+/** owner/repo 形式，拼 GitHub API 用。 */
+export const LEAGUE_AKARI_REPOSITORY = 'qq2991807184/lvwanzhushou'
 
 export const EMPTY_PUUID = '00000000-0000-0000-0000-000000000000'
 

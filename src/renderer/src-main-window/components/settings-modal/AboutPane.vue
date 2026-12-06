@@ -88,7 +88,7 @@
 import lvwanLogo from '@renderer-shared/assets/icon/lvwan-logo.png'
 import LeagueAkariSpan from '@renderer-shared/components/LeagueAkariSpan.vue'
 import { useAppCommonStore } from '@renderer-shared/shards/app-common/store'
-import { LEAGUE_AKARI_GITHUB } from '@shared/constants/common'
+import { LEAGUE_AKARI_GITHUB, LEAGUE_AKARI_REPOSITORY } from '@shared/constants/common'
 import { Github as GithubIcon, Star as StarIcon } from '@vicons/fa'
 import axios from 'axios'
 import { useTranslation } from 'i18next-vue'
@@ -113,8 +113,8 @@ const githubStars = ref<number | null>(null)
 const isFetchingGitHubStats = ref(false)
 let githubStatsController: AbortController | null = null
 
-const GITHUB_REPO_API = 'https://api.github.com/repos/LeagueAkari/LeagueAkari'
-const GITHUB_STARS_CACHE_KEY = 'league-akari:github-stars'
+const GITHUB_REPO_API = `https://api.github.com/repos/${LEAGUE_AKARI_REPOSITORY}`
+const GITHUB_STARS_CACHE_KEY = 'lvwan:github-stars'
 
 interface GitHubRepoStatsResponse {
   stargazers_count?: unknown
