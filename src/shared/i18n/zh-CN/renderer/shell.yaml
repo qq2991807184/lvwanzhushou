@@ -314,7 +314,7 @@ skinSwap:
   searchChampion: 搜索英雄
   searchChampionPlaceholder: 搜英雄 / 称号 / yasuo / mf
   clearSearch: 清空搜索（Esc）
-  skinsSubtitle: 点缩略图看大图，点「使用这张」部署；双击缩略图也能直接部署，← → 换皮肤
+  skinsSubtitle: 点卡片看大图，点「使用这张」部署；双击卡片直接部署，← → 在卡片间切换
   skinsLegend: '「使用这张」写入客户端当前槽位，进游戏直接可见；炫彩按父皮肤归组'
   loadingSkins: 皮肤列表加载中…
   noSkinsForChampion: 该英雄在索引里没有皮肤
@@ -351,9 +351,31 @@ skinSwap:
     deploying: 部署中…
     chromaLabel: 配色
     baseColor: 原色
+  grid:
+    chromaBadge: 含 {{count}} 炫彩
+  clean:
+    title: 清理其他换肤软件残留
+    subtitle: 其他换肤工具会在英雄联盟目录释放 d3d9.dll / netbios.dll / version.dll 等劫持 DLL，ACE 反作弊扫到会判作弊、游戏起不来。点一下扫干净。
+    scan: 扫描
+    scanning: 扫描中…
+    execute: 执行清理
+    executing: 清理中…
+    hijack: 劫持 DLL
+    safe: 日志缓存
+    reset: 重置级
+    resetHint: 依赖客户端文件校验自修复，默认不勾
+    ace: ACE 残留
+    itemsSize: '{{count}} 项 · {{size}}'
+    scanEmpty: 没有发现需要清理的残留
+    scanHint: 先点「扫描」生成清单，安全项默认勾选，重置级默认不勾
+    scanFailed: 扫描失败，主进程暂不支持或游戏目录无效
+    removed: 已删除 {{count}} 项
+    freed: 释放 {{size}}
+    failed: '失败 {{count}} 项'
+    executeFailed: 清理执行失败
   source:
     title: 皮肤包来源
-    subtitle: 本地包优先，缺包才联网补单包；展开可改目录和线路
+    subtitle: 本地包优先，缺包才联网补单包；线路在上方直接选，展开可改目录
     redetect: 重新检测
     deepScan: 全盘扫描
     expand: 展开

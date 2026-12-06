@@ -3,6 +3,9 @@ import {
   championIdOfSkin,
   type ApplyResult,
   type ChampionRecord,
+  type CleanExecuteOptions,
+  type CleanExecuteResult,
+  type CleanScanResult,
   type GameDirectoryInfo,
   type SkinDiscoverResult,
   type SkinNetworkConfig,
@@ -23,8 +26,10 @@ import {
   useZip,
   writeConfig
 } from './discover'
+import { executeClean, scanCleanTargets } from './cleaner'
 import type { GameDirectoryLoader } from './game-directory'
 import { checkGameRunning } from './modtools'
+import { championIconUrl, skinPreviewUrl } from './preview-proxy'
 import type { SkinSwapMainState } from './state'
 import type { SkinSwapWatcher } from './watcher'
 
@@ -107,6 +112,17 @@ export class SkinSwapIpcHandlers {
       this._state.setEnabled(Boolean(enabled))
       return this._getState()
     })
+
+    // 预览图统一入口：UI 只拼 akari://skinimg 本地缓存代理 URL，未来换协议不用改 UI
+    ipc.onCall(namespace, 'getPreviewUrl', (_, skinId: number) => skinPreviewUrl(Number(skinId) || 0))
+    ipc.onCall(namespace, 'getChampionIconUrl', (_, championId: number) =>
+      championIconUrl(Number(championId) || 0)
+    )
+
+    ipc.onCall(namespace, 'scanClean', () => this._scanClean())
+    ipc.onCall(namespace, 'executeClean', (_, options: CleanExecuteOptions) =>
+      this._executeClean(options)
+    )
   }
 
   private _log(message: string): void {
@@ -311,5 +327,43 @@ export class SkinSwapIpcHandlers {
       source: status.source ?? '',
       valid: status.exists
     }
+  }
+
+  private _scanClean(): CleanScanResult {
+    const status = this._gameDirectory.status()
+    if (!status.directory) {
+      return {
+        gameDirectory: '',
+        hijackDlls: [],
+        safeItems: [],
+        resetItems: [],
+        aceDirs: [],
+        totalSize: 0
+      }
+    }
+    return scanCleanTargets(status.directory)
+  }
+
+  private async _executeClean(options: CleanExecuteOptions): Promise<CleanExecuteResult> {
+    const status = this._gameDirectory.status()
+    if (!status.directory) {
+      return {
+        removed: 0,
+        removedSize: 0,
+        failed: ['未找到游戏目录，请先在设置里定位游戏目录'],
+        logs: ['未找到游戏目录，请先在设置里定位游戏目录']
+      }
+    }
+    const result = await executeClean(status.directory, {
+      cleanHijackDlls: options?.cleanHijackDlls === true,
+      cleanSafeItems: options?.cleanSafeItems === true,
+      cleanResetItems: options?.cleanResetItems === true,
+      cleanAceDirs: options?.cleanAceDirs === true
+    })
+    this._state.setLastCleanAt(Date.now())
+    for (const line of result.logs) {
+      this._log(`[clean] ${line}`)
+    }
+    return result
   }
 }

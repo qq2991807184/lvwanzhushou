@@ -36,6 +36,8 @@ export class SkinSwapMainState {
   network: SkinNetworkConfig = { ...DEFAULT_NETWORK, sources: [...DEFAULT_NETWORK.sources] }
   recentLogs: string[] = []
   lastError = ''
+  /** 上次执行残留清理的时间戳（新增字段置于末尾，保持 snapshot 兼容） */
+  lastCleanAt: number | null = null
 
   constructor() {
     makeAutoObservable(this)
@@ -126,6 +128,10 @@ export class SkinSwapMainState {
     this.lastError = message
   }
 
+  setLastCleanAt(timestamp: number | null): void {
+    this.lastCleanAt = timestamp
+  }
+
   clearLogs(): void {
     this.recentLogs = []
   }
@@ -162,7 +168,8 @@ export class SkinSwapMainState {
       skinRoots: [...this.skinRoots],
       network: { ...this.network, sources: [...this.network.sources] },
       recentLogs: [...this.recentLogs],
-      lastError: this.lastError
+      lastError: this.lastError,
+      lastCleanAt: this.lastCleanAt
     }
   }
 }

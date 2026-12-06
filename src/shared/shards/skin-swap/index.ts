@@ -89,6 +89,46 @@ export interface SkinNetworkConfig {
   sources: string[]
 }
 
+// ---------- 清理其他换肤软件残留（对齐 py 版 clean_preview / clean_action） ----------
+
+export interface CleanTargetItem {
+  /** 展示用相对路径 */
+  label: string
+  path: string
+  kind: 'dir' | 'file'
+  size: number
+  fileCount?: number
+  dirCount?: number
+}
+
+export interface CleanScanResult {
+  gameDirectory: string
+  /** Game/LeagueClient 目录下被发现的已知劫持 DLL（d3d9.dll / netbios.dll / version.dll 等） */
+  hijackDlls: CleanTargetItem[]
+  /** 日志 / 崩溃转储等安全可清理项 */
+  safeItems: CleanTargetItem[]
+  /** 重置级清单（py 版白名单语义：Game 除 config/data、LeagueClient 除 config/plugins） */
+  resetItems: CleanTargetItem[]
+  /** 反作弊残留目录（C:\Program Files\AntiCheatExpert 等） */
+  aceDirs: CleanTargetItem[]
+  totalSize: number
+}
+
+export interface CleanExecuteOptions {
+  cleanHijackDlls: boolean
+  cleanSafeItems: boolean
+  /** 重置级清理依赖客户端文件校验自修复，必须用户显式勾选 */
+  cleanResetItems: boolean
+  cleanAceDirs: boolean
+}
+
+export interface CleanExecuteResult {
+  removed: number
+  removedSize: number
+  failed: string[]
+  logs: string[]
+}
+
 export interface SkinSwapStateSnapshot {
   ready: boolean
   missing: string[]
@@ -112,6 +152,8 @@ export interface SkinSwapStateSnapshot {
   network: SkinNetworkConfig
   recentLogs: string[]
   lastError: string
+  /** 上次执行残留清理的时间戳（新增字段置于末尾，保持 snapshot 兼容） */
+  lastCleanAt?: number | null
 }
 
 export interface GameDirectoryInfo {

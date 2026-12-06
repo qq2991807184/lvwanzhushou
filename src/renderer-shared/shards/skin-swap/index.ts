@@ -3,6 +3,9 @@ import {
   SKIN_SWAP_MAIN_NAMESPACE,
   SKIN_SWAP_RENDERER_NAMESPACE,
   type ApplyResult,
+  type CleanExecuteOptions,
+  type CleanExecuteResult,
+  type CleanScanResult,
   type GameDirectoryInfo,
   type SkinDiscoverResult,
   type SkinNetworkConfig,
@@ -153,5 +156,43 @@ export class SkinSwapRenderer implements IAkariShardInitDispose {
     return normalizeState(
       await this._ipc.call(SKIN_SWAP_MAIN_NAMESPACE, 'setEnabled', enabled)
     )
+  }
+
+  /** 皮肤预览图本地缓存代理 URL；主进程未就绪时回退为直接拼接协议地址 */
+  async getPreviewUrl(skinId: number): Promise<string> {
+    const raw: unknown = await this._ipc.call(
+      SKIN_SWAP_MAIN_NAMESPACE,
+      'getPreviewUrl',
+      skinId
+    )
+    return typeof raw === 'string' && raw
+      ? raw
+      : `akari://skinimg/skin/${skinId}.jpg`
+  }
+
+  /** 英雄头像本地缓存代理 URL；主进程未就绪时回退为直接拼接协议地址 */
+  async getChampionIconUrl(championId: number): Promise<string> {
+    const raw: unknown = await this._ipc.call(
+      SKIN_SWAP_MAIN_NAMESPACE,
+      'getChampionIconUrl',
+      championId
+    )
+    return typeof raw === 'string' && raw
+      ? raw
+      : `akari://skinimg/champ/${championId}.png`
+  }
+
+  /** 扫描其他换肤软件残留；主进程未实现时会 reject，UI 已兜底提示 */
+  async scanClean(): Promise<CleanScanResult> {
+    return (await this._ipc.call(SKIN_SWAP_MAIN_NAMESPACE, 'scanClean')) as CleanScanResult
+  }
+
+  /** 执行残留清理；主进程未实现时会 reject，UI 已兜底提示 */
+  async executeClean(options: CleanExecuteOptions): Promise<CleanExecuteResult> {
+    return (await this._ipc.call(
+      SKIN_SWAP_MAIN_NAMESPACE,
+      'executeClean',
+      options
+    )) as CleanExecuteResult
   }
 }

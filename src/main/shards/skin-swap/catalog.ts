@@ -54,18 +54,25 @@ function toInt(value: unknown): number {
 }
 
 function initialsOf(slug: string): string {
-  const parts = slug
+  const compact = slug.replace(/'/g, '')
+  const parts = compact
     .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
     .split(/[^A-Za-z0-9]+/)
     .filter(Boolean)
   if (parts.length > 1) {
+    // 多词取每词首字母：Miss Fortune -> mf、Monkey King -> mk
     return parts.map((part) => part[0]).join('').toLowerCase()
   }
-  // 单词 slug 取首尾字母：Yasuo -> ys，与 py 版四合一检索保持一致
-  if (slug.length > 1) {
-    return `${slug[0]}${slug[slug.length - 1]}`.toLowerCase()
-  }
-  return slug.toLowerCase()
+  if (compact.length < 2) return compact.toLowerCase()
+  // 全大写缩写（DRX 等）原样小写
+  if (compact === compact.toUpperCase()) return compact.toLowerCase()
+  // 单词取「首字母 + 后续第一个辅音」：Yasuo -> ys、Sett -> st、Ahri -> ah、Vi -> vi。
+  // py 版按「英文首字母」拼 search，两键缩写命中习惯输入
+  const second = compact
+    .slice(1)
+    .split('')
+    .find((ch) => /[a-z]/i.test(ch) && !/[aeiou]/i.test(ch)) ?? compact[1] ?? ''
+  return `${compact[0]}${second}`.toLowerCase()
 }
 
 function rolesOf(tags: unknown): string[] {

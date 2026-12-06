@@ -315,7 +315,7 @@ skinSwap:
   searchChampion: Search champions
   searchChampionPlaceholder: Search name / title / yasuo / mf
   clearSearch: Clear search (Esc)
-  skinsSubtitle: Click a thumbnail for the large preview, then "Use this skin"; double-click deploys directly, ← → switches skins
+  skinsSubtitle: Click a card for the large preview, then "Use this skin" to deploy; double-click deploys directly, ← → moves between cards
   skinsLegend: '"Use this skin" writes into the current client slot and is visible in game; chromas are grouped under their base skin'
   loadingSkins: Loading skins…
   noSkinsForChampion: No skins indexed for this champion
@@ -352,9 +352,31 @@ skinSwap:
     deploying: Deploying…
     chromaLabel: Colors
     baseColor: Base
+  grid:
+    chromaBadge: '{{count}} chromas'
+  clean:
+    title: Clean leftovers of other skin tools
+    subtitle: Other skin tools drop hijack DLLs like d3d9.dll / netbios.dll / version.dll into the League directory; ACE anti-cheat may flag them as cheats and the game won't start. One click to clean them up.
+    scan: Scan
+    scanning: Scanning…
+    execute: Clean up
+    executing: Cleaning…
+    hijack: Hijack DLLs
+    safe: Logs & caches
+    reset: Reset-level
+    resetHint: Relies on client file validation self-repair, unchecked by default
+    ace: ACE leftovers
+    itemsSize: '{{count}} items · {{size}}'
+    scanEmpty: Nothing to clean was found
+    scanHint: Click "Scan" first to build the list; safe items are checked by default, reset-level is not
+    scanFailed: Scan failed; the main process may not support it or the game directory is invalid
+    removed: 'Removed {{count}} items'
+    freed: 'Freed {{size}}'
+    failed: '{{count}} failed'
+    executeFailed: Clean execution failed
   source:
     title: Skin package sources
-    subtitle: Local packages first, download single missing packages only; expand to change directories and lines
+    subtitle: Local packages first, download single missing packages only; pick a line above, expand to change directories
     redetect: Redetect
     deepScan: Full scan
     expand: Expand

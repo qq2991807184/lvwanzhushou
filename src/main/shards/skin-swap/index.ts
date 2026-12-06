@@ -3,6 +3,7 @@ import type { SkinNetworkConfig } from '@shared/shards/skin-swap'
 import { app } from 'electron'
 import path from 'node:path'
 
+import { AkariProtocolMain } from '../akari-protocol'
 import { AkariIpcMain } from '../ipc'
 import { LeagueClientMain } from '../league-client'
 import { AkariLogger, LoggerFactoryMain } from '../logger-factory'
@@ -17,6 +18,7 @@ import { discover, persistRoots, readConfig, writeConfig } from './discover'
 import { GameDirectoryLoader } from './game-directory'
 import { SkinSwapIpcHandlers } from './ipc-handlers'
 import { killHook } from './modtools'
+import { createSkinImageDomainHandler } from './preview-proxy'
 import { SkinSwapMainState } from './state'
 import { initWadHashing } from './wad'
 import { SkinSwapWatcher } from './watcher'
@@ -41,6 +43,7 @@ export class SkinSwapMain implements IAkariShardInitDispose {
     loggerFactory: LoggerFactoryMain,
     private readonly _mobxUtils: MobxUtilsMain,
     private readonly _ipc: AkariIpcMain,
+    private readonly _protocol: AkariProtocolMain,
     private readonly _leagueClient: LeagueClientMain
   ) {
     this._logger = loggerFactory.create(SkinSwapMain.id)
@@ -138,9 +141,11 @@ export class SkinSwapMain implements IAkariShardInitDispose {
       'skinRoots',
       'network',
       'recentLogs',
-      'lastError'
+      'lastError',
+      'lastCleanAt'
     ])
     this._ipcHandlers.register()
+    this._setupPreviewProxy()
     this._watcher.start()
     if (!this._quitHookInstalled) {
       this._quitHookInstalled = true
@@ -153,6 +158,23 @@ export class SkinSwapMain implements IAkariShardInitDispose {
     this._watcher.stop()
     this._applier.unapply()
     app.off('before-quit', killHook)
+  }
+
+  /**
+   * 注册 akari 协议 domain `skinimg`（皮肤预览图本地缓存代理），照 HksMain._setupWebProtocol 风格。
+   */
+  private _setupPreviewProxy(): void {
+    try {
+      this._protocol.registerDomain(
+        'skinimg',
+        createSkinImageDomainHandler({
+          cacheDir: path.join(this._dataRoot, 'preview-cache'),
+          getCatalog: () => this._catalog
+        })
+      )
+    } catch (e) {
+      this._logger.warn(`skinimg 协议注册失败：${e instanceof Error ? e.message : String(e)}`)
+    }
   }
 
   private _discoverRoots(): void {
