@@ -1,0 +1,59 @@
+{
+  "packages": [
+    "_-1939860282_101.wxapkg",
+    "_1698940298_101.wxapkg",
+    "_1257926866_101.wxapkg",
+    "_1902176298_101.wxapkg",
+    "_962455555_101.wxapkg",
+    "_-1920469308_101.wxapkg"
+  ],
+  "unpacked_dir": "hks/_wxapkg_work/unpacked (temporary, not bundled)",
+  "extracted_data_dir": "hks/data",
+  "cloud_env": "prod-0gw185q999b00902",
+  "no_wx_request_found": true,
+  "cloud_functions_called_by_client": [
+    "addAdFreeCard",
+    "addSponsor",
+    "getAdConfig",
+    "getCombinations",
+    "getUserProfile",
+    "queryUser",
+    "removeDuplicateCombinations",
+    "reviewCombination",
+    "saveCombination",
+    "updateConfig",
+    "uploadSimulatorScore",
+    "useAdFreeCard"
+  ],
+  "cloud_collections_seen": [
+    "users",
+    "sponsors",
+    "config",
+    "combinations_admin",
+    "combinations_customer",
+    "leaderboard",
+    "simulator_scores"
+  ],
+  "data_counts": {
+    "heroes_index": 173,
+    "augments_index": 225,
+    "items_index": 195,
+    "augment_combinations": 21,
+    "hero_augment_relations": 173,
+    "hero_recommend_by_hero": 173,
+    "hero_skills": 173,
+    "hero_aram_buffs": 139,
+    "augment_recommend_by_augment": 225
+  },
+  "important_files": {
+    "heroes_index.json": "hks/data/heroes_index.json",
+    "augments_index.json": "hks/data/augments_index.json",
+    "items_index.json": "hks/data/items_index.json",
+    "augment_combinations.json": "hks/data/augment_combinations.json",
+    "hero_augment_relations.json": "hks/data/hero_augment_relations.json",
+    "hero_recommend_by_hero.json": "hks/data/hero_recommend_by_hero.json",
+    "hero_skills.json": "hks/data/hero_skills.json",
+    "augment_recommend_by_augment.json": "hks/data/augment_recommend_by_augment.json",
+    "hero_aram_buffs.json": "hks/data/hero_aram_buffs.json"
+  }
+}
