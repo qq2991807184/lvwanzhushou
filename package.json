@@ -1,11 +1,11 @@
 {
-  "name": "league-akari",
+  "name": "lvwan",
   "version": "1.5.2-beta",
   "author": {
     "name": "hanxven",
     "email": "hanxven@gmail.com"
   },
-  "description": "League Akari",
+  "description": "LvWan - 绿玩助手",
   "main": "./out/main/main.js",
   "scripts": {
     "format": "prettier --write .",

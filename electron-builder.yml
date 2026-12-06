@@ -1,5 +1,5 @@
-appId: sugar.cocoa.league-akari
-productName: League Akari
+appId: com.lvwan.desktop
+productName: LvWan
 directories:
   buildResources: build
 files:
@@ -45,7 +45,7 @@ asarUnpack:
 win:
   target:
     - 7z
-  executableName: LeagueAkari
+  executableName: LvWan
   icon: resources/LA_ICON.ico
 
 mac:

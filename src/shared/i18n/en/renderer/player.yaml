@@ -47,7 +47,7 @@ playerTags:
       duplicate: This phrase already exists.
       updateFailed: Failed to save quick phrases.
 akariScore:
-  title: Akari Score
+  title: LvWan Score
   na: N/A
   noFixedCap: No fixed cap
   parts:
@@ -579,7 +579,7 @@ playerTabs:
     deletePopconfirm: Confirm to delete this tag?
   summary:
     title: Overview
-    akariScore: Akari Score
+    akariScore: LvWan Score
     na: N/A
     avgKda: Average KDA
     avgKp: Kill Participation

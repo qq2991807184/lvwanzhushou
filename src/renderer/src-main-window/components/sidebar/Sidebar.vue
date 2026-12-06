@@ -17,7 +17,7 @@
     <div class="app-sidebar__head" v-else>
       <div class="app-sidebar__logo">
         <NIcon class="app-sidebar__logo-icon">
-          <AkariLogo />
+          <LvWanLogo />
         </NIcon>
       </div>
       <div class="app-sidebar__logo-text">
@@ -48,7 +48,7 @@
 </template>
 
 <script setup lang="tsx">
-import AkariLogo from '@renderer-shared/assets/icon/AkariLogo.vue'
+import LvWanLogo from '@renderer-shared/assets/icon/LvWanLogo.vue'
 import { useInstance } from '@renderer-shared/shards'
 import { useAppCommonStore } from '@renderer-shared/shards/app-common/store'
 import { useLeagueClientStore } from '@renderer-shared/shards/league-client/store'

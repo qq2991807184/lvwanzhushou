@@ -6,8 +6,8 @@
           <div class="flex w-full justify-center">
             <img
               class="size-40 drop-shadow-sm"
-              src="@renderer-shared/assets/logo/logo-hollow.svg"
-              alt="Logo of League Akari"
+              :src="lvwanLogo"
+              alt="Logo of LvWan"
             />
           </div>
           <div class="mt-3 max-w-xl text-[13px] leading-6 text-black/60 dark:text-white/60">
@@ -85,6 +85,7 @@
 </template>
 
 <script setup lang="tsx">
+import lvwanLogo from '@renderer-shared/assets/icon/lvwan-logo.png'
 import LeagueAkariSpan from '@renderer-shared/components/LeagueAkariSpan.vue'
 import { useAppCommonStore } from '@renderer-shared/shards/app-common/store'
 import { LEAGUE_AKARI_GITHUB } from '@shared/constants/common'

@@ -1,31 +1,31 @@
 <div align="center">
   <div>
     <img
-    src="https://github.com/LeagueAkari/LeagueAkari/raw/HEAD/pictures/logo.png"
+    src="https://github.com/qq2991807184/lvwanzhushou/raw/HEAD/pictures/logo.png"
     width="128"
     height="128"
-    alt="League Akari logo"
+    alt="LvWan logo"
     />
   </div>
   A League of Legends client toolkit based on the LCU API
 </div>
 
 <p align="center">
-    <a href="https://github.com/LeagueAkari/LeagueAkari/releases"><img src="https://img.shields.io/github/v/release/LeagueAkari/LeagueAkari?include_prereleases&style=flat-square&label=Version" alt="Latest version"></a>
-    <a href="https://github.com/LeagueAkari/LeagueAkari/releases">
-    <img src="https://img.shields.io/github/downloads/LeagueAkari/LeagueAkari/total?style=flat&label=Downloads"></a>
-    <a href="https://github.com/LeagueAkari/LeagueAkari/stargazers">
-    <img src="https://img.shields.io/github/stars/LeagueAkari/LeagueAkari?style=flat&label=Stars">
+    <a href="https://github.com/qq2991807184/lvwanzhushou/releases"><img src="https://img.shields.io/github/v/release/qq2991807184/lvwanzhushou?include_prereleases&style=flat-square&label=Version" alt="Latest version"></a>
+    <a href="https://github.com/qq2991807184/lvwanzhushou/releases">
+    <img src="https://img.shields.io/github/downloads/qq2991807184/lvwanzhushou/total?style=flat&label=Downloads"></a>
+    <a href="https://github.com/qq2991807184/lvwanzhushou/stargazers">
+    <img src="https://img.shields.io/github/stars/qq2991807184/lvwanzhushou?style=flat&label=Stars">
   </a>
 </p>
 
-# League Akari
+# 绿玩助手 / LvWan
 
 A League of Legends client toolkit based on the LCU API.
 
 ## Download and Usage
 
-Download the latest Windows or macOS build from [GitHub Releases](https://github.com/LeagueAkari/LeagueAkari/releases).
+Download the latest Windows or macOS build from [GitHub Releases](https://github.com/qq2991807184/lvwanzhushou/releases).
 
 Administrator privileges are not required. On Windows, some native shortcuts, overlays, and client-window utilities require administrator privileges.
 
@@ -33,13 +33,13 @@ Most Riot-operated regions are supported. Tencent-operated servers are not suppo
 
 ## Feedback and Contributing
 
-Use [GitHub Issues](https://github.com/LeagueAkari/LeagueAkari/issues) to report bugs or suggest improvements. Please include enough detail to reproduce the problem when filing a bug report.
+Use [GitHub Issues](https://github.com/qq2991807184/lvwanzhushou/issues) to report bugs or suggest improvements. Please include enough detail to reproduce the problem when filing a bug report.
 
 Code contributions are welcome. Feel free to open a pull request with fixes or new features.
 
 ## Development
 
-League Akari uses Node.js 24 and Yarn 4. Enable Corepack before installing dependencies:
+LvWan uses Node.js 24 and Yarn 4. Enable Corepack before installing dependencies:
 
 ```sh
 corepack enable
@@ -62,7 +62,7 @@ yarn build:mac
 
 ## References
 
-The development of **League Akari** has been greatly inspired by several outstanding open-source projects. These projects provided valuable insights and guidance for various modules of the software. We would like to extend our sincere appreciation to the authors and maintainers of the following resources:
+The development of **绿玩助手** has been greatly inspired by several outstanding open-source projects. These projects provided valuable insights and guidance for various modules of the software. We would like to extend our sincere appreciation to the authors and maintainers of the following resources:
 
 | Project                                                                                            | Description                                                                          |
 | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
@@ -85,4 +85,4 @@ Additionally, **this application is not officially supported or endorsed by Riot
 
 This disclaimer is intended to provide transparency and enable users to make informed decisions. Thank you for your understanding, and please ensure fair play in the gaming environment.
 
-[![Star History Chart](https://star-history.dera.page/svg?repos=LeagueAkari/LeagueAkari&type=Date)](https://star-history.dera.page/#LeagueAkari/LeagueAkari&Date)
+[![Star History Chart](https://star-history.dera.page/svg?repos=qq2991807184/lvwanzhushou&type=Date)](https://star-history.dera.page/#qq2991807184/lvwanzhushou&Date)

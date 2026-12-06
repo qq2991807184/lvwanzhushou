@@ -17,7 +17,7 @@ settings:
       title: 基础
       locale:
         label: 语言
-        description: 设置 League Akari 的主语言
+        description: 设置 绿玩助手 的主语言
       mainWindowCloseAction:
         label: 主窗口关闭策略
         description: 当关闭主窗口时所执行的行为
@@ -278,7 +278,7 @@ settings:
         showAverageVisionScoreTag:
           label: 场均视野得分
         showAkariScoreTag:
-          label: Akari Score
+          label: LvWan Score
         showAverageKillDamageEfficiencyTag:
           label: 场均击杀伤害效率
   multiWindow:
@@ -360,8 +360,8 @@ settings:
         label: 隐藏敏感信息
         description: 隐藏所有敏感信息 (玩家 ID，区服等)
       useAkariStyledName:
-        label: 使用 Akari 风格的名字
-        description: 使用 Akari 风格的占位名字
+        label: 使用 LvWan 风格的名字
+        description: 使用 LvWan 风格的占位名字
       contentProtection:
         label: 内容保护
         description: 启用内容保护，将禁止其他应用捕获窗口内容。注意，这可能会影响一些屏幕录制工具的正常使用

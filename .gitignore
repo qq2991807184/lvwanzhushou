@@ -46,3 +46,6 @@ Temporary Items
 
 # others
 .playwright-mcp
+
+# 修正: macOS 的 Icon 规则在 Windows 大小写不敏感下会吞掉 assets/icon, 显式放行
+!src/renderer-shared/assets/icon/

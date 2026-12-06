@@ -77,7 +77,7 @@ export class TrayMenuController {
 
     this._contextMenu = Menu.buildFromTemplate([
       {
-        label: 'League Akari',
+        label: 'LvWan',
         type: 'normal',
         click: () => windowManager.mainWindow.showOrRestore()
       },
@@ -107,7 +107,7 @@ export class TrayMenuController {
 
     // 全局标题栏
     if (process.platform !== 'darwin') {
-      this._trayIcon.setToolTip('League Akari')
+      this._trayIcon.setToolTip('LvWan')
     }
 
     this._trayIcon.addListener('click', () => windowManager.mainWindow.showOrRestore())

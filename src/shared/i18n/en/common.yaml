@@ -1,4 +1,4 @@
-appName: League Akari
+appName: LvWan
 default: Default
 
 yes: yes
@@ -162,7 +162,7 @@ championAnalysis:
   games_one: '{{count}} game'
   games_other: '{{count}} games'
   winsLosses: '{{wins}}W {{losses}}L'
-  akariScore: Akari Score
+  akariScore: LvWan Score
   winRate: Win Rate
   winningStreak_one: '{{count}} win streak'
   winningStreak_other: '{{count}} win streak'
@@ -212,4 +212,4 @@ championAnalysis:
   collectShort: Collect
 
 app:
-  singleton: Because Akari is unique, there can only be ONE Akari at a time
+  singleton: LvWan can only run one instance at a time

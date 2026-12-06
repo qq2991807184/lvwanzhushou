@@ -1,4 +1,4 @@
-appName: League Akari
+appName: 绿玩助手
 default: 默认
 
 yes: 是
@@ -163,7 +163,7 @@ championAnalysis:
   games_one: '{{count}} 场对局'
   games_other: '{{count}} 场对局'
   winsLosses: '{{wins}} 胜 {{losses}} 负'
-  akariScore: Akari Score
+  akariScore: LvWan Score
   winRate: 胜率
   winningStreak: '{{count}} 连胜'
   losingStreak: '{{count}} 连败'
@@ -209,4 +209,4 @@ championAnalysis:
   collectShort: 收集
 
 app:
-  singleton: 因为 Akari 是独一无二的，所以同一时间只能有一个 Akari
+  singleton: 因为绿玩助手是独一无二的，所以同一时间只能开一个

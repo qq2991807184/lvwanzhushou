@@ -47,7 +47,7 @@ playerTags:
       duplicate: 该短语已经存在
       updateFailed: 保存快捷短语失败
 akariScore:
-  title: Akari Score
+  title: LvWan Score
   na: N/A
   noFixedCap: 无固定上限
   parts:
@@ -578,7 +578,7 @@ playerTabs:
     deletePopconfirm: 确认删除该标记？
   summary:
     title: 总览
-    akariScore: Akari Score
+    akariScore: LvWan Score
     na: N/A
     avgKda: 平均 KDA
     avgKp: 参团率

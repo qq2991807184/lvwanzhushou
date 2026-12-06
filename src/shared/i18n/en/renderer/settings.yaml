@@ -17,7 +17,7 @@ settings:
       title: Basic
       locale:
         label: Language
-        description: Set the primary language for League Akari
+        description: Set the primary language for LvWan
       mainWindowCloseAction:
         label: Main Window Close Action
         description: The action to be executed when the main window is closed
@@ -280,7 +280,7 @@ settings:
         showAverageVisionScoreTag:
           label: Average Vision Score
         showAkariScoreTag:
-          label: Akari Score
+          label: LvWan Score
         showAverageKillDamageEfficiencyTag:
           label: Average Kill Damage Efficiency
   multiWindow:
@@ -370,7 +370,7 @@ settings:
   debug:
     title: Debug
     electron:
-      title: Akari's Electron
+      title: LvWan's Electron
       devTools:
         label: Developer Tools
         description: Toggle DevTools

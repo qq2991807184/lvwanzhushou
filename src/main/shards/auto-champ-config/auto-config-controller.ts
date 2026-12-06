@@ -334,7 +334,7 @@ export class AutoChampConfigController {
     try {
       await leagueClient.api.chat.chatSend(
         leagueClient.data.chat.conversations.championSelect.id,
-        `[League Akari] ${message}`,
+        `[LvWan] ${message}`,
         'celebration'
       )
     } catch (error) {

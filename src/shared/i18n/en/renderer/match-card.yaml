@@ -293,7 +293,7 @@ matchCard:
     ignored: Ignored
     game-state: Game State
   statKeys:
-    akariScore: Akari Score
+    akariScore: LvWan Score
     kills: Kills
     deaths: Deaths
     assists: Assists

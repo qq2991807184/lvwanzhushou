@@ -2,7 +2,7 @@
   <div class="flex flex-col items-center justify-center">
     <!-- logo placeholder -->
     <NIcon class="startup-logo relative -left-2 mb-4 text-[96px]">
-      <AkariLogo />
+      <LvWanLogo />
     </NIcon>
 
     <!-- app name -->
@@ -129,7 +129,7 @@
 import leagueIco from '@renderer-shared/assets/ico/league.ico'
 import riotClient from '@renderer-shared/assets/ico/riotclient.ico'
 import weGameIco from '@renderer-shared/assets/ico/wegame.ico'
-import AkariLogo from '@renderer-shared/assets/icon/AkariLogo.vue'
+import LvWanLogo from '@renderer-shared/assets/icon/LvWanLogo.vue'
 import LcuImage from '@renderer-shared/components/LcuImage.vue'
 import { useStreamerModeMaskedText } from '@renderer-shared/composables/useStreamerModeMaskedText'
 import { useInstance } from '@renderer-shared/shards'
