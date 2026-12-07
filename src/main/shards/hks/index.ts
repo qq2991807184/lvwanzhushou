@@ -83,7 +83,10 @@ export class HksMain implements IAkariShardInitDispose {
     try {
       this._protocol.registerDomain(
         'hksweb',
-        createHksWebDomainHandler({ getChampSelect: () => this._getChampSelectInfo() })
+        createHksWebDomainHandler({
+          getChampSelect: () => this._getChampSelectInfo(),
+          onChampSelectDebug: (summary) => this._logger.info({ message: summary, namespace: HksMain.id })
+        })
       )
     } catch (e) {
       this._logger.warn({

@@ -25,7 +25,7 @@
         {{ t('skinSwap.disabledHint') }}
       </div>
 
-      <!-- 长条模式：横向一排卡片滚动，对齐官方皮肤轮播条 -->
+      <!-- 长条模式：横向一排卡片 + 左右切换箭头（仿官方轮播条交互） -->
       <div v-else class="swap-overlay__body">
         <div v-if="!championId" class="swap-overlay__empty">
           {{ t('skinSwap.inGame.noChampion') }}
@@ -33,8 +33,10 @@
         <div v-else-if="!mains.length" class="swap-overlay__empty">
           {{ t('skinSwap.inGame.noCandidates') }}
         </div>
-        <div v-else class="swap-overlay__row">
-          <template v-for="skin in mains" :key="skin.id">
+        <template v-else>
+          <button class="swap-nav" title="上一页" @click="scrollRow(-1)">‹</button>
+          <div ref="rowRef" class="swap-overlay__row" @wheel="onRowWheel">
+            <template v-for="skin in mains" :key="skin.id">
             <div
               class="swap-card"
               :class="{ 'swap-card--applied': skin.id === state.appliedSkinId }"
@@ -84,8 +86,10 @@
                 <span v-else>{{ skinLabel(chroma).slice(0, 1) }}</span>
               </button>
             </div>
-          </template>
-        </div>
+            </template>
+          </div>
+          <button class="swap-nav" title="下一页" @click="scrollRow(1)">›</button>
+        </template>
       </div>
     </template>
   </div>
@@ -201,6 +205,23 @@ function onChromaError(chroma: UiSkin): void {
 
 function toggleChroma(id: number): void {
   chromaOpenId.value = chromaOpenId.value === id ? null : id
+}
+
+/** 左右切换（仿官方轮播条箭头）：每次滚动约两张卡 */
+const rowRef = ref<HTMLElement | null>(null)
+
+function scrollRow(direction: number): void {
+  rowRef.value?.scrollBy({ left: direction * 260, behavior: 'smooth' })
+}
+
+/** 滚轮纵滚映射为横向滚动，符合官方轮播条手感 */
+function onRowWheel(e: WheelEvent): void {
+  const el = rowRef.value
+  if (!el) return
+  if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+    el.scrollLeft += e.deltaY
+    e.preventDefault()
+  }
 }
 
 function detectChampion(session: ChampSelectSession | null | undefined): number {
@@ -405,13 +426,14 @@ body,
   border: 1px solid rgba(250, 173, 20, 0.25);
 }
 
-/* ---- 长条模式：横向一排卡片 ---- */
+/* ---- 长条模式：横向一排卡片 + 两侧箭头 ---- */
 
 .swap-overlay__body {
   flex: 1;
   min-height: 0;
   display: flex;
-  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
 }
 
 .swap-overlay__empty {
@@ -422,9 +444,27 @@ body,
   opacity: 0.55;
 }
 
+.swap-nav {
+  flex: none;
+  width: 20px;
+  padding: 0;
+  border: 1px solid rgba(200, 178, 120, 0.25);
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(240, 230, 200, 0.9);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.swap-nav:hover {
+  border-color: rgba(200, 178, 120, 0.75);
+  background: rgba(200, 178, 120, 0.15);
+}
+
 .swap-overlay__row {
   flex: 1;
-  min-height: 0;
+  min-width: 0;
   display: flex;
   align-items: stretch;
   gap: 8px;
@@ -434,11 +474,16 @@ body,
 }
 
 .swap-overlay__row::-webkit-scrollbar {
-  height: 4px;
+  height: 5px;
 }
 
 .swap-overlay__row::-webkit-scrollbar-thumb {
-  background: rgba(200, 178, 120, 0.35);
+  background: rgba(200, 178, 120, 0.4);
+  border-radius: 2px;
+}
+
+.swap-overlay__row::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.05);
   border-radius: 2px;
 }
 

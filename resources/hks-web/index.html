@@ -36,13 +36,14 @@
       });
     })();
 
-    // LvWan：选人自动弹窗轮询（2.5s）。后端已限定 queueId=450 或自定义嚎哭深渊地图。
-    // 不按「每个英雄只弹一次」去重：只要处于大乱斗选人、且页面当前不在该英雄的
+    // LvWan：选人自动弹窗轮询（2.5s）。后端在选人阶段全模式支持。
+    // 不按「每个英雄只弹一次」去重：只要处于选人、且页面当前不在该英雄的
     // 玩法页，就拉回来——覆盖「切走主界面页面再回来」「页面重载后停在首页」
     // 「手动退回首页」等场景。去重只作用于 toast，避免每 2.5s 刷一条提示。
     // 不走原版 __HKS_EMBEDDED__ 轮询入口，避免连带触发它的自动云端保存流程。
     (function () {
       var hksToastLastKey = "";
+      var hksApiErrShown = false;
       setInterval(function () {
         if (typeof openHero !== "function" || typeof getHero !== "function") return;
         if (typeof state === "undefined" || !state.data) return;
@@ -50,7 +51,19 @@
           .then(function (res) { return res.json(); })
           .then(function (payload) {
             var data = payload && payload.ok === true ? payload.data : null;
-            if (!data || data.inChampSelect !== true || data.supportedMode !== true) {
+            if (!data) {
+              // 可见诊断：接口返回异常只提示一次，成功后复位
+              if (!hksApiErrShown) {
+                hksApiErrShown = true;
+                if (typeof showToast === "function") {
+                  showToast("海斗联动接口返回异常（ok=false）", "warning", 2400);
+                }
+              }
+              hksToastLastKey = "";
+              return;
+            }
+            hksApiErrShown = false;
+            if (data.inChampSelect !== true || data.supportedMode !== true) {
               hksToastLastKey = "";
               return;
             }
@@ -83,7 +96,13 @@
             }
           })
           .catch(function () {
-            // LCU 未连接 / 接口暂不可用，静默
+            // 可见诊断：fetch 失败只提示一次（原为静默，会掩盖断点）
+            if (!hksApiErrShown) {
+              hksApiErrShown = true;
+              if (typeof showToast === "function") {
+                showToast("海斗联动接口不可用（fetch 失败）", "warning", 2400);
+              }
+            }
           });
       }, 2500);
     })();

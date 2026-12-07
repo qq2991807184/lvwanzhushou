@@ -16,13 +16,14 @@
 
 <script setup lang="ts">
 import { onActivated, onMounted, onUnmounted, ref } from 'vue'
-import { NSpin } from 'naive-ui'
+import { NSpin, useMessage } from 'naive-ui'
 import { useTranslation } from 'i18next-vue'
 import { useInstance } from '@renderer-shared/shards'
 import { HksRenderer } from '@renderer-shared/shards/hks'
 
 const { t } = useTranslation()
 const hksRenderer = useInstance(HksRenderer)!
+const message = useMessage()
 
 const loaded = ref(false)
 const frameRef = ref<HTMLIFrameElement | null>(null)
@@ -63,6 +64,8 @@ onMounted(() => {
   disposeChampSelectPush = hksRenderer.onChampSelectHero((payload) => {
     const name = String(payload?.heroName ?? '').trim()
     if (!name) return
+    // 可见探针：确认秒弹事件到达渲染层；若此条出现而页面没跳，断点在 iframe 转发
+    message.info(`海斗联动推送：${name}`, { duration: 1800 })
     frameRef.value?.contentWindow?.postMessage(
       { type: 'lvwan-open-hero', heroName: name },
       'akari://hksweb'

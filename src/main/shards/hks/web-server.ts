@@ -61,6 +61,8 @@ export interface HksChampSelectInfo {
 
 export interface HksWebHandlerOptions {
   getChampSelect?: () => Promise<HksChampSelectInfo>
+  /** 选人联动接口响应变化时落盘（排查「不弹」用，不刷屏） */
+  onChampSelectDebug?: (summary: string) => void
 }
 
 function jsonResponse(body: unknown, status = 200): Response {
@@ -83,6 +85,9 @@ function jsonResponse(body: unknown, status = 200): Response {
  * - 其余 /api/* 仅支持 champ-select 与 save-cloud-data，其它 404 静默
  */
 export function createHksWebDomainHandler(options: HksWebHandlerOptions = {}): AkariProtocolDomainHandler {
+  // 记录上一次响应摘要，变化才回调（2.5s 轮询下避免刷日志）
+  let lastDebugSummary = ''
+
   return async (rawUri: string) => {
     // 原版代码 fetch 会带缓存参数（?_hks_ts=...），必须先剥掉查询串
     const queryIndex = rawUri.indexOf('?')
@@ -91,9 +96,19 @@ export function createHksWebDomainHandler(options: HksWebHandlerOptions = {}): A
     if (uri === 'api/hks/champ-select') {
       if (!options.getChampSelect) return jsonResponse({ ok: false })
       try {
-        return jsonResponse({ ok: true, data: await options.getChampSelect() })
+        const data = await options.getChampSelect()
+        const summary = JSON.stringify(data)
+        if (summary !== lastDebugSummary) {
+          lastDebugSummary = summary
+          options.onChampSelectDebug?.(`champ-select API 响应变化：${summary}`)
+        }
+        return jsonResponse({ ok: true, data })
       } catch (e) {
         // LCU 未连接、接口临时不可用都返回 ok:false，由页面静默处理
+        if (lastDebugSummary !== 'error') {
+          lastDebugSummary = 'error'
+          options.onChampSelectDebug?.(`champ-select API 调用异常：${e instanceof Error ? e.message : String(e)}`)
+        }
         return jsonResponse({ ok: false })
       }
     }
