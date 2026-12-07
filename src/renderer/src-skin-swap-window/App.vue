@@ -341,6 +341,12 @@ body,
   align-items: center;
   gap: 8px;
   flex: none;
+  /* 标题区可拖动浮窗（锚点不完全对时用户可自行微调），按钮和卡片保持可点 */
+  -webkit-app-region: drag;
+}
+
+.swap-overlay__head :deep(.n-button) {
+  -webkit-app-region: no-drag;
 }
 
 .swap-overlay__avatar {

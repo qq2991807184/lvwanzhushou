@@ -226,7 +226,14 @@ export function normalizeSkin(raw: unknown): UiSkin | null {
     chroma = bool(rawChroma, false)
   }
   if (!chroma) {
-    chroma = bool(first(dict, ['isChroma', 'chromaFlag']), Boolean(baseSkinId))
+    const explicit = first(dict, ['isChroma', 'chromaFlag'])
+    if (explicit !== undefined && explicit !== null) {
+      chroma = bool(explicit, false)
+    } else {
+      // 主皮肤的 baseSkinId 等于自身 id（skin_index 里的常态），只有 baseSkinId
+      // 存在且不等于自身 id 时才当作炫彩兜底；否则主皮肤会被全部误标成炫彩
+      chroma = Boolean(baseSkinId && baseSkinId !== id)
+    }
   }
   if (!chromaColor) {
     chromaColor = str(first(dict, ['chromaColor', 'color', 'colorHex']))

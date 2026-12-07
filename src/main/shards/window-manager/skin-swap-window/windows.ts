@@ -19,10 +19,10 @@ export class AkariSkinSwapWindow extends BaseAkariWindow<
   static readonly BASE_WIDTH = 340
   static readonly BASE_HEIGHT = 430
 
-  /** 浮窗锚点：客户端宽度的横向比例（官方皮肤轮播右侧空白区） */
-  static readonly ANCHOR_X_RATIO = 0.7
-  /** 浮窗锚点：客户端高度的纵向比例（面板顶部） */
-  static readonly ANCHOR_Y_RATIO = 0.28
+  /** 浮窗锚点：客户端宽度比例——皮肤轮播条右侧空白区起点（用户箭头指定的位置） */
+  static readonly ANCHOR_X_RATIO = 0.72
+  /** 贴客户端右/下边缘的安全边距 */
+  static readonly EDGE_MARGIN = 12
   static readonly POSITION_POLL_INTERVAL = 1500
 
   private _positionTimer: NodeJS.Timeout | null = null
@@ -130,8 +130,8 @@ export class AkariSkinSwapWindow extends BaseAkariWindow<
   }
 
   /**
-   * 贴到客户端窗口的皮肤轮播右侧：
-   * 官方轮播条在客户端底部约 62%~88% 高度、水平居中区域，其右侧空白区即用户指定锚点。
+   * 贴到客户端皮肤轮播条的右侧（用户箭头指定位置）：
+   * 轮播条在客户端底部中央，其右侧空白区 = 横向 72% 起、纵向贴底收边。
    * placement 返回的是 DPI 归一化逻辑坐标，与 Electron setPosition 的 DIP 一致。
    */
   private _repositionToClientWindow() {
@@ -145,8 +145,15 @@ export class AkariSkinSwapWindow extends BaseAkariWindow<
         return
       }
 
-      const x = info.left + Math.round(info.width * AkariSkinSwapWindow.ANCHOR_X_RATIO)
-      const y = info.top + Math.round(info.height * AkariSkinSwapWindow.ANCHOR_Y_RATIO)
+      const [width, height] = this._window.getSize() ?? [AkariSkinSwapWindow.BASE_WIDTH, AkariSkinSwapWindow.BASE_HEIGHT]
+      const x = Math.min(
+        info.left + Math.round(info.width * AkariSkinSwapWindow.ANCHOR_X_RATIO),
+        info.left + info.width - width - AkariSkinSwapWindow.EDGE_MARGIN
+      )
+      const y = Math.max(
+        info.top + AkariSkinSwapWindow.EDGE_MARGIN,
+        info.top + info.height - height - AkariSkinSwapWindow.EDGE_MARGIN
+      )
       this._window.setPosition(x, y)
     } catch (error) {
       // 非 Windows 或客户端窗口不可得：停在当前位置

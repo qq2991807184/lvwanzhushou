@@ -119,6 +119,10 @@
             <NButton size="tiny" quaternary :loading="loadingSkins" :disabled="!selectedChampionId" @click="() => loadSkins(selectedChampionId)">
               {{ t('skinSwap.refresh') }}
             </NButton>
+            <!-- py 版功能入口收进顶栏：小鲸鱼风格的功能按钮位 -->
+            <NButton size="tiny" quaternary @click="showSource = true">{{ t('skinSwap.source.title') }}</NButton>
+            <NButton size="tiny" quaternary @click="openClean">{{ t('skinSwap.clean.title') }}</NButton>
+            <NButton size="tiny" quaternary @click="showLogs = true">{{ t('skinSwap.logs') }}</NButton>
           </div>
 
           <div class="skx-toolbar">
@@ -323,7 +327,7 @@
         </aside>
       </div>
 
-      <div class="sk-bottom">
+      <NModal v-model:show="showSource" preset="card" class="skx-modal" :title="t('skinSwap.source.title')">
         <section class="sk-card sk-source-card">
           <div class="sk-card__head">
             <div class="sk-card__heading">
@@ -408,7 +412,9 @@
             </div>
           </div>
         </section>
+      </NModal>
 
+      <NModal v-model:show="showLogs" preset="card" class="skx-modal" :title="t('skinSwap.logs')">
         <section class="sk-card sk-log-card">
           <div class="sk-card__head">
             <div class="sk-card__heading">
@@ -421,9 +427,10 @@
           </div>
           <pre class="sk-log">{{ logText }}</pre>
         </section>
-      </div>
+      </NModal>
 
-      <section class="sk-card sk-clean-card">
+      <NModal v-model:show="showClean" preset="card" class="skx-modal" :title="t('skinSwap.clean.title')">
+        <section class="sk-card sk-clean-card">
         <div class="sk-card__head">
           <div class="sk-card__heading">
             <div class="sk-card__title">{{ t('skinSwap.clean.title') }}</div>
@@ -495,6 +502,7 @@
           </div>
         </div>
       </section>
+      </NModal>
     </div>
   </div>
 </template>
@@ -525,6 +533,7 @@ import {
   NButton,
   NCheckbox,
   NInput,
+  NModal,
   NRadio,
   NRadioGroup,
   NScrollbar,
@@ -831,6 +840,18 @@ const cleanScan = ref<CleanScanResult | null>(null)
 const cleanResult = ref<CleanExecuteResult | null>(null)
 const cleanBusy = ref(false)
 const cleanExecuting = ref(false)
+
+// py 版功能卡收进顶栏按钮 + 弹窗（小鲸鱼风格的功能按钮位）
+const showSource = ref(false)
+const showClean = ref(false)
+const showLogs = ref(false)
+
+function openClean(): void {
+  showClean.value = true
+  if (!cleanScan.value && !cleanBusy.value) {
+    void onCleanScan()
+  }
+}
 const cleanOptions = ref<CleanExecuteOptions>({
   cleanHijackDlls: true,
   cleanSafeItems: true,
@@ -2048,11 +2069,10 @@ onUnmounted(() => {
   color: var(--text-color-3, #888);
 }
 
-.sk-bottom {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px;
-  flex: none;
+/* 功能卡弹窗（顶栏按钮打开） */
+.skx-modal {
+  width: 760px;
+  max-width: 92vw;
 }
 
 .sk-card {
