@@ -455,3 +455,5 @@ skinSwap:
     rememberedAdded: Added to remembered skins
     unknownChampion: Unknown champion
     noChampion: No champion pick detected
+    collapse: Collapse panel (click to restore)
+    expand: Expand skin panel

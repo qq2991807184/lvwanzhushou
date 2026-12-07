@@ -454,3 +454,5 @@ skinSwap:
     rememberedAdded: 已加入记忆列表
     unknownChampion: 未知英雄
     noChampion: 未检测到选人
+    collapse: 收起浮窗（点开还原）
+    expand: 展开换肤面板

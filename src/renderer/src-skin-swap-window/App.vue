@@ -1,16 +1,25 @@
 <template>
-  <div class="swap-overlay">
-    <header class="swap-overlay__head">
-      <img v-if="championId" class="swap-overlay__avatar" :src="championAvatar" />
-      <div class="swap-overlay__title">
-        <b>{{ championName || t('skinSwap.inGame.noChampion') }}</b>
-        <span>{{ mains.length }} 款{{ chromaTotal ? ` · ${chromaTotal} 炫彩` : '' }}</span>
-      </div>
-      <NButton v-if="state.appliedSkinId" size="tiny" quaternary :disabled="busy" @click="onUnapply">
-        {{ t('skinSwap.inGame.unapply') }}
-      </NButton>
-      <NButton size="tiny" quaternary @click="wm.skinSwapWindow.hide()">–</NButton>
-    </header>
+  <div class="swap-overlay" :class="{ 'swap-overlay--collapsed': collapsed }">
+    <!-- 收起态：仿官方皮肤面板的 − 交互，整条可点展开 -->
+    <button v-if="collapsed" class="swap-pill" :title="t('skinSwap.inGame.expand')" @click="onToggleCollapse(false)">
+      <img v-if="championId" class="swap-pill__avatar" :src="championAvatar" />
+      <span class="swap-pill__name">{{ championName || t('skinSwap.inGame.noChampion') }}</span>
+      <span class="swap-pill__count">{{ mains.length }}款</span>
+      <span class="swap-pill__arrow">◂</span>
+    </button>
+
+    <template v-else>
+      <header class="swap-overlay__head">
+        <img v-if="championId" class="swap-overlay__avatar" :src="championAvatar" />
+        <div class="swap-overlay__title">
+          <b>{{ championName || t('skinSwap.inGame.noChampion') }}</b>
+          <span>{{ mains.length }} 款{{ chromaTotal ? ` · ${chromaTotal} 炫彩` : '' }}</span>
+        </div>
+        <NButton v-if="state.appliedSkinId" size="tiny" quaternary :disabled="busy" @click="onUnapply">
+          {{ t('skinSwap.inGame.unapply') }}
+        </NButton>
+        <NButton size="tiny" quaternary :title="t('skinSwap.inGame.collapse')" @click="onToggleCollapse(true)">–</NButton>
+      </header>
 
     <div v-if="!state.enabled" class="swap-overlay__disabled">
       {{ t('skinSwap.disabledHint') }}
@@ -58,8 +67,9 @@
             >
               ◑ {{ chromasOf(skin.id).length }}
             </span>
+            <!-- 官方样式：皮肤名压在原画底部渐变条上，不再单独占一行 -->
+            <span class="swap-card__name" :title="skinLabel(skin)">{{ skinLabel(skin) }}</span>
           </div>
-          <div class="swap-card__name" :title="skinLabel(skin)">{{ skinLabel(skin) }}</div>
 
           <div v-if="chromaOpenId === skin.id" class="swap-card__chromas" @click.stop>
             <button
@@ -83,6 +93,7 @@
         </div>
       </div>
     </NScrollbar>
+    </template>
   </div>
 </template>
 
@@ -98,6 +109,7 @@ import { NButton, NInput, NScrollbar, useMessage } from 'naive-ui'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
+import { useSkinSwapWindowStore } from '@renderer-shared/shards/window-manager/store'
 
 const POLL_INTERVAL = 2000
 
@@ -107,6 +119,18 @@ const lc = useInstance(LeagueClientRenderer)
 const skinSwap = useInstance(SkinSwapRenderer)
 const wm = useInstance(WindowManagerRenderer)
 const lcs = useLeagueClientStore()
+const wms = useSkinSwapWindowStore()
+
+/** 收起态（主进程 propSync 同步）：− 收起成小胶囊条，点开还原 */
+const collapsed = computed(() => wms.collapsed)
+
+function onToggleCollapse(collapse: boolean): void {
+  if (collapse) {
+    wm.skinSwapWindow.collapse()
+  } else {
+    wm.skinSwapWindow.expand()
+  }
+}
 
 const state = ref<SkinSwapStateSnapshot>(normalizeState(null))
 const skins = ref<UiSkin[]>([])
@@ -312,28 +336,38 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+/* 尺寸跟随 BrowserWindow（展开 340x430 / 收起 200x44），不再写死 */
 html,
 body,
 #app {
-  width: 340px;
-  height: 430px;
+  width: 100%;
+  height: 100%;
+  margin: 0;
   overflow: hidden;
+  background: transparent;
 }
+
+/* ---- 官方皮肤面板风格：深藏青底、细亮边、直角微圆 ---- */
 
 .swap-overlay {
   box-sizing: border-box;
-  width: 340px;
-  height: 430px;
+  width: 100%;
+  height: 100%;
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 10px;
-  border-radius: 10px;
-  background: rgba(16, 18, 24, 0.94);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  padding: 8px;
+  border-radius: 4px;
+  background: rgba(6, 16, 26, 0.94);
+  border: 1px solid rgba(200, 178, 120, 0.35);
   box-shadow: 0 10px 32px rgba(0, 0, 0, 0.55);
-  color: rgba(255, 255, 255, 0.86);
+  color: rgba(235, 240, 245, 0.9);
   font-size: 12px;
+}
+
+.swap-overlay--collapsed {
+  padding: 0;
+  gap: 0;
 }
 
 .swap-overlay__head {
@@ -352,9 +386,10 @@ body,
 .swap-overlay__avatar {
   width: 30px;
   height: 30px;
-  border-radius: 6px;
+  border-radius: 3px;
   object-fit: cover;
   background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(200, 178, 120, 0.4);
   flex: none;
 }
 
@@ -366,6 +401,14 @@ body,
   overflow: hidden;
 }
 
+.swap-overlay__title b {
+  font-size: 13px;
+  color: rgba(240, 230, 200, 0.95);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .swap-overlay__title span {
   font-size: 10px;
   opacity: 0.55;
@@ -374,7 +417,7 @@ body,
 .swap-overlay__disabled {
   flex: none;
   padding: 6px 8px;
-  border-radius: 6px;
+  border-radius: 3px;
   font-size: 11px;
   line-height: 1.4;
   color: #faad14;
@@ -401,22 +444,22 @@ body,
 }
 
 .swap-card {
-  border-radius: 8px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
+  border: 1px solid rgba(200, 178, 120, 0.25);
   background: rgba(255, 255, 255, 0.04);
   overflow: hidden;
   cursor: pointer;
-  transition: transform 0.12s, border-color 0.12s;
+  transition: border-color 0.12s, box-shadow 0.12s;
 }
 
 .swap-card:hover {
-  transform: translateY(-1px);
-  border-color: rgba(99, 226, 183, 0.5);
+  border-color: rgba(200, 178, 120, 0.75);
+  box-shadow: 0 0 6px rgba(200, 178, 120, 0.3);
 }
 
 .swap-card--applied {
-  border-color: rgba(99, 226, 183, 0.8);
-  background: rgba(99, 226, 183, 0.12);
+  border-color: rgba(200, 178, 120, 0.9);
+  box-shadow: 0 0 8px rgba(200, 178, 120, 0.4);
 }
 
 .swap-card__media {
@@ -460,13 +503,13 @@ body,
 }
 
 .swap-card__check {
-  color: #63e2b7;
+  color: #e8cc7a;
 }
 
 .swap-card__chroma-btn {
   position: absolute;
+  top: 4px;
   left: 4px;
-  bottom: 4px;
   padding: 1px 6px;
   border-radius: 8px;
   font-size: 10px;
@@ -478,9 +521,16 @@ body,
   background: rgba(0, 0, 0, 0.85);
 }
 
+/* 官方样式：皮肤名压在原画底部渐变条上 */
 .swap-card__name {
-  padding: 4px 6px;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 12px 6px 4px;
+  background: linear-gradient(to top, rgba(0, 0, 0, 0.85), transparent);
   font-size: 11px;
+  color: rgba(240, 235, 220, 0.95);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -491,14 +541,14 @@ body,
   flex-wrap: wrap;
   gap: 4px;
   padding: 4px 6px 6px;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid rgba(200, 178, 120, 0.2);
 }
 
 .swap-chroma {
   width: 30px;
   height: 30px;
   padding: 0;
-  border-radius: 6px;
+  border-radius: 3px;
   border: 2px solid var(--chroma-color, rgba(255, 255, 255, 0.2));
   background: rgba(255, 255, 255, 0.06);
   cursor: pointer;
@@ -517,6 +567,58 @@ body,
 }
 
 .swap-chroma--applied {
-  outline: 2px solid #63e2b7;
+  outline: 2px solid #e8cc7a;
+}
+
+/* ---- 收起态小胶囊条：整条可点展开 ---- */
+
+.swap-pill {
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 8px;
+  border: 1px solid rgba(200, 178, 120, 0.35);
+  border-radius: 4px;
+  background: rgba(6, 16, 26, 0.94);
+  color: rgba(235, 240, 245, 0.9);
+  font-size: 12px;
+  cursor: pointer;
+  text-align: left;
+}
+
+.swap-pill:hover {
+  border-color: rgba(200, 178, 120, 0.75);
+}
+
+.swap-pill__avatar {
+  width: 28px;
+  height: 28px;
+  border-radius: 3px;
+  object-fit: cover;
+  border: 1px solid rgba(200, 178, 120, 0.4);
+  flex: none;
+}
+
+.swap-pill__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: rgba(240, 230, 200, 0.95);
+}
+
+.swap-pill__count {
+  flex: none;
+  font-size: 10px;
+  opacity: 0.55;
+}
+
+.swap-pill__arrow {
+  flex: none;
+  opacity: 0.7;
 }
 </style>

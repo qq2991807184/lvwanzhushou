@@ -140,10 +140,14 @@ export const useSkinSwapWindowStore = defineStore(
       enabled: true
     })
 
+    // 收起状态（主进程 propSync 同步）：收起成小胶囊条
+    const collapsed = ref(false)
+
     const basicWindowState = useBasicWindowStates()
 
     return {
       settings,
+      collapsed,
       ...basicWindowState
     }
   }

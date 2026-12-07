@@ -19,8 +19,12 @@ export class AkariSkinSwapWindow extends BaseAkariWindow<
   static readonly BASE_WIDTH = 340
   static readonly BASE_HEIGHT = 430
 
-  /** 浮窗锚点：客户端宽度比例——皮肤轮播条右侧空白区起点（用户箭头指定的位置） */
-  static readonly ANCHOR_X_RATIO = 0.72
+  /** 收起态胶囊尺寸（仿官方皮肤面板的 − 交互：− 收起成小条，点开还原） */
+  static readonly COLLAPSED_WIDTH = 200
+  static readonly COLLAPSED_HEIGHT = 44
+
+  /** 浮窗锚点：客户端宽度比例——皮肤轮播条右缘（用户框选位置，轮播条占宽约 31%~68%） */
+  static readonly ANCHOR_X_RATIO = 0.68
   /** 贴客户端右/下边缘的安全边距 */
   static readonly EDGE_MARGIN = 12
   static readonly POSITION_POLL_INTERVAL = 1500
@@ -34,8 +38,9 @@ export class AkariSkinSwapWindow extends BaseAkariWindow<
     super(_context, AkariSkinSwapWindow.NAMESPACE_SUFFIX, state, settings, {
       baseWidth: AkariSkinSwapWindow.BASE_WIDTH,
       baseHeight: AkariSkinSwapWindow.BASE_HEIGHT,
-      minWidth: AkariSkinSwapWindow.BASE_WIDTH,
-      minHeight: AkariSkinSwapWindow.BASE_HEIGHT,
+      // 下限放宽到胶囊尺寸：收起态要能 setSize 到 200x44
+      minWidth: AkariSkinSwapWindow.COLLAPSED_WIDTH,
+      minHeight: AkariSkinSwapWindow.COLLAPSED_HEIGHT,
       htmlEntry: AkariSkinSwapWindow.HTML_ENTRY,
       rememberPosition: false,
       rememberSize: false,
@@ -187,6 +192,10 @@ export class AkariSkinSwapWindow extends BaseAkariWindow<
   override async onInit() {
     await super.onInit()
 
+    // 收起 / 展开（仿官方皮肤面板 − 交互）：按状态改窗口尺寸并保持锚点
+    this._context.ipc.onCall(this._namespace, 'collapse', () => this.setCollapsed(true))
+    this._context.ipc.onCall(this._namespace, 'expand', () => this.setCollapsed(false))
+
     if (!NATIVE_SUPPORT.nativeInput.available) {
       this._logger.warn('Native support unavailable, skin-swap overlay disabled')
       await this._settingService.set('enabled', false)
@@ -196,8 +205,21 @@ export class AkariSkinSwapWindow extends BaseAkariWindow<
     this._watchSkinSwapWindow()
   }
 
+  async setCollapsed(collapsed: boolean): Promise<void> {
+    if (!this._window || this._window.isDestroyed()) {
+      return
+    }
+    this.state.setCollapsed(collapsed)
+    const [width, height] = collapsed
+      ? [AkariSkinSwapWindow.COLLAPSED_WIDTH, AkariSkinSwapWindow.COLLAPSED_HEIGHT]
+      : [AkariSkinSwapWindow.BASE_WIDTH, AkariSkinSwapWindow.BASE_HEIGHT]
+    this._window.setSize(width, height)
+    // 尺寸变了重新贴一次锚点，保持右缘对齐轮播条右缘
+    this._repositionToClientWindow()
+  }
+
   protected override getStatePropKeys() {
-    return [] as const
+    return ['collapsed'] as const
   }
 
   protected override getSettingPropKeys() {

@@ -172,4 +172,14 @@ export class AkariSkinSwapWindow extends BaseAkariWindowRenderer<
   setEnabled(value: boolean) {
     return this._context.setting.set(SKIN_SWAP_WINDOW_MAIN_NAMESPACE, 'enabled', value)
   }
+
+  /** 收起成小胶囊条（仿官方皮肤面板 − 交互） */
+  collapse() {
+    return this._context.ipc.call(SKIN_SWAP_WINDOW_MAIN_NAMESPACE, 'collapse')
+  }
+
+  /** 从胶囊条展开为完整面板 */
+  expand() {
+    return this._context.ipc.call(SKIN_SWAP_WINDOW_MAIN_NAMESPACE, 'expand')
+  }
 }
