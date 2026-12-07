@@ -195,6 +195,9 @@ settings:
     autoRouteWhenGameStarts:
       label: Auto Route to Ongoing-Game
       description: Automatically switch to the ongoing-game page when entering the champion selection phase or when the game starts. Excluded in the lobby phase.
+    autoRouteToHksWhenChampSelect:
+      label: Auto-switch to HKS guide page
+      description: Auto-switch to the HKS guide page when entering champion select. Takes priority over the game-page auto-switch during champion select; the game page still takes over when the game starts
     matchHistoryLoadCount:
       label: Match History Load Count
       description: Number of matches to fetch for analyzing each player's performance on the match page.

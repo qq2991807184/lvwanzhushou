@@ -1,12 +1,15 @@
 import { IAkariShardInitDispose, Shard } from '@shared/akari-shard'
 
 import { BrowserWindow } from 'electron'
+import { z } from 'zod'
 
 import { AkariProtocolMain } from '../akari-protocol'
 import { AkariIpcMain } from '../ipc'
 import { LeagueClientMain } from '../league-client'
 import { AkariLogger, LoggerFactoryMain } from '../logger-factory'
 import { MobxUtilsMain } from '../mobx-utils'
+import { SettingFactoryMain } from '../setting-factory'
+import { SetterSettingService } from '../setting-factory/setter-setting-service'
 import { HKS_MAIN_NAMESPACE, type HksMainContext } from './context'
 import { HksIpcHandlers } from './ipc-handlers'
 import { HksMainState } from './state'
@@ -22,6 +25,7 @@ export class HksMain implements IAkariShardInitDispose {
   public readonly tierService = new HksTierService()
 
   private readonly _logger: AkariLogger
+  private readonly _settingService: SetterSettingService<HksMainState>
   private readonly _context: HksMainContext
   private readonly _ipcHandlers: HksIpcHandlers
   private _autoSyncTimer: NodeJS.Timeout | null = null
@@ -34,14 +38,26 @@ export class HksMain implements IAkariShardInitDispose {
     private readonly _mobxUtils: MobxUtilsMain,
     private readonly _ipc: AkariIpcMain,
     private readonly _protocol: AkariProtocolMain,
-    private readonly _leagueClient: LeagueClientMain
+    private readonly _leagueClient: LeagueClientMain,
+    settingFactory: SettingFactoryMain
   ) {
     this._logger = loggerFactory.create(HksMain.id)
+    this._settingService = settingFactory.register(
+      HksMain.id,
+      {
+        autoRouteWhenChampSelect: {
+          default: this.state.autoRouteWhenChampSelect,
+          schema: z.boolean()
+        }
+      },
+      this.state
+    )
     this._context = {
       namespace: HksMain.id,
       logger: this._logger,
       mobxUtils: this._mobxUtils,
-      ipc: this._ipc
+      ipc: this._ipc,
+      settingService: this._settingService
     }
     this._ipcHandlers = new HksIpcHandlers(
       this._context,
@@ -55,6 +71,8 @@ export class HksMain implements IAkariShardInitDispose {
   }
 
   async onInit() {
+    await this._settingService.applyToState()
+
     try {
       this.tierService.reload()
       this.state.dataReady = true
@@ -130,7 +148,8 @@ export class HksMain implements IAkariShardInitDispose {
     this._mobxUtils.propSync(HksMain.id, 'state', this.state, [
       'dataReady',
       'syncing',
-      'lastSync'
+      'lastSync',
+      'autoRouteWhenChampSelect'
     ])
   }
 

@@ -7,6 +7,7 @@ import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
 import { Dep, IAkariShardInitDispose, Shard } from '@shared/akari-shard'
 
 import { watchAutoRouteWhenGameStarts } from './auto-route-watcher'
+import { watchAutoRouteToHksWhenChampSelect } from './auto-route-hks-watcher'
 import {
   MainWindowBackgroundController,
   type MainWindowBackgroundMode
@@ -48,6 +49,7 @@ export class MainWindowUiRenderer implements IAkariShardInitDispose {
     this._setupInAppScope.addSetupFn(() => {
       this._backgroundController.setup()
       watchAutoRouteWhenGameStarts()
+      watchAutoRouteToHksWhenChampSelect()
     })
   }
 

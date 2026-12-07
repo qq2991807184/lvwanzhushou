@@ -10,7 +10,9 @@ export const useHksStore = defineStore('hks', {
       tierMap: {} as HksTierMap,
       tierMapLoaded: false,
       syncing: false,
-      lastSync: null as HksSyncInfo | null
+      lastSync: null as HksSyncInfo | null,
+      /** 选人阶段自动切到海斗攻略页（主进程 state 同步） */
+      autoRouteWhenChampSelect: false
     }
   }
 })

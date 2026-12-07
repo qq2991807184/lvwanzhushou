@@ -25,7 +25,11 @@ export class HksRenderer implements IAkariShardInitDispose {
     this._context = { ipc, piniaMobxUtils, logger }
   }
 
-  async onInit() {}
+  async onInit() {
+    // 订阅主进程 state 同步（autoRouteWhenChampSelect 等设置字段）
+    const store = useHksStore()
+    await this._context.piniaMobxUtils.sync(HKS_MAIN_NAMESPACE, 'state', store)
+  }
 
   async onDispose() {}
 
@@ -39,6 +43,13 @@ export class HksRenderer implements IAkariShardInitDispose {
     } catch (e) {
       this._context.logger.warn(`[hks] 评级数据拉取失败：${e}`)
     }
+  }
+
+  /** 设置：选人阶段自动切到海斗攻略页 */
+  async setAutoRouteWhenChampSelect(enabled: boolean) {
+    const store = useHksStore()
+    store.autoRouteWhenChampSelect = Boolean(enabled)
+    return this._context.ipc.call(HKS_MAIN_NAMESPACE, 'setAutoRouteWhenChampSelect', Boolean(enabled))
   }
 
   async syncCloudData() {

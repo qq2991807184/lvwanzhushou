@@ -31,6 +31,15 @@ export class HksIpcHandlers {
       return this._getChampSelect()
     })
 
+    ipc.onCall(namespace, 'setAutoRouteWhenChampSelect', async (_, enabled: boolean) => {
+      this._state.setAutoRouteWhenChampSelect(Boolean(enabled))
+      await this._context.settingService.set(
+        'autoRouteWhenChampSelect',
+        Boolean(enabled)
+      )
+      return this._state.autoRouteWhenChampSelect
+    })
+
     ipc.onCall(namespace, 'syncCloudData', async () => {
       // 手动同步与自动同步共用同一实现（HksMain._startAutoCloudSync）
       await this._sync()

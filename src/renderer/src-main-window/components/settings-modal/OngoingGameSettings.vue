@@ -32,6 +32,19 @@
         </SettingsRow>
 
         <SettingsRow
+          setting-id="hks.auto-route"
+          :label="t('settings.ongoingGame.autoRouteToHksWhenChampSelect.label')"
+          :label-description="t('settings.ongoingGame.autoRouteToHksWhenChampSelect.description')"
+          :label-width="400"
+        >
+          <NSwitch
+            size="small"
+            :value="hs.autoRouteWhenChampSelect"
+            @update:value="(val) => hr.setAutoRouteWhenChampSelect(val)"
+          />
+        </SettingsRow>
+
+        <SettingsRow
           setting-id="ongoing-game.match-history-load-count"
           :label="t('settings.ongoingGame.matchHistoryLoadCount.label')"
           :label-description="t('settings.ongoingGame.matchHistoryLoadCount.description')"
@@ -445,6 +458,8 @@ import SettingsRow from '@renderer-shared/components/settings-navigation/Setting
 import SettingsSection from '@renderer-shared/components/settings-navigation/SettingsSection.vue'
 import { useInstance } from '@renderer-shared/shards'
 import { useAppCommonStore } from '@renderer-shared/shards/app-common/store'
+import { HksRenderer } from '@renderer-shared/shards/hks'
+import { useHksStore } from '@renderer-shared/shards/hks/store'
 import { OngoingGameRenderer } from '@renderer-shared/shards/ongoing-game'
 import { useOngoingGameStore } from '@renderer-shared/shards/ongoing-game/store'
 import { useTranslation } from 'i18next-vue'
@@ -455,4 +470,6 @@ const { t } = useTranslation()
 const as = useAppCommonStore()
 const ogs = useOngoingGameStore()
 const og = useInstance(OngoingGameRenderer)
+const hs = useHksStore()
+const hr = useInstance(HksRenderer)
 </script>

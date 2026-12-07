@@ -164,7 +164,10 @@ function skinLabel(skin: UiSkin): string {
 }
 
 function chromasOf(mainId: number): UiSkin[] {
-  return chromas.value.filter((chroma) => Math.floor(chroma.id / 1000) === mainId)
+  // 用 baseSkinId 关联（炫彩数据里 baseSkinId 指向所属主皮肤 id）。
+  // 旧写法 Math.floor(chroma.id / 1000) 得到的是英雄 id（164），与主皮肤
+  // 完整 id（164001）永不相等，炫彩按钮从未出现过。
+  return chromas.value.filter((chroma) => chroma.baseSkinId === mainId)
 }
 
 /** 预览链：LCU 本地原画（最快、必存在）→ skinimg 缓存代理 → 远程 URL → 占位 */
