@@ -28,9 +28,9 @@ const loaded = ref(false)
 const frameRef = ref<HTMLIFrameElement | null>(null)
 
 /**
- * 选人联动（被动式）：仅当用户主动点进海斗页且正处于大乱斗选人阶段时，
- * 通知内嵌页打开对应英雄玩法页。不做定时轮询自动跳转，避免与
- * Akari 自身的对局页自动切换冲突。
+ * 选人联动（两层）：
+ * 1. 内嵌页自带 2.5s 轮询 /api/hks/champ-select，页面开着时自动跳对应英雄玩法；
+ * 2. 这里在页面激活/首次加载时再补一枪 postMessage，覆盖「先开页后进选人」的时序。
  */
 async function openHeroIfInChampSelect() {
   try {

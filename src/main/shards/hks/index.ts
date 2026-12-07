@@ -94,17 +94,21 @@ export class HksMain implements IAkariShardInitDispose {
 
   /**
    * 选人联动信息：基于 LeagueClient 同步状态（不主动请求 LCU）。
-   * 与原版海斗一致，仅在海克斯大乱斗（queueId=450）的英雄选择阶段生效。
+   * 与原版海斗一致，仅在海克斯大乱斗的英雄选择阶段生效：
+   * 匹配/排位走 queueId=450；自定义大乱斗房间 queueId 为 0，按地图 id=12
+   * （嚎哭深渊）兜底——普通自定义召唤师峡谷不会误命中。
    */
   private async _getChampSelectInfo() {
     const data = this._leagueClient.data
-    const session = data.champSelect.session
-    if (data.gameflow.phase !== 'ChampSelect' || !session) {
+    const champSession = data.champSelect.session
+    if (data.gameflow.phase !== 'ChampSelect' || !champSession) {
       return { inChampSelect: false, supportedMode: false }
     }
-    const queueId = data.gameflow.session?.gameData?.queue?.id ?? 0
-    const supportedMode = queueId === 450
-    const me = session.myTeam.find((m) => m.cellId === session.localPlayerCellId)
+    const gameflowSession = data.gameflow.session
+    const queueId = gameflowSession?.gameData?.queue?.id ?? 0
+    const mapId = gameflowSession?.map?.id ?? 0
+    const supportedMode = queueId === 450 || (queueId !== 450 && mapId === 12)
+    const me = champSession.myTeam.find((m) => m.cellId === champSession.localPlayerCellId)
     const championId = me?.championId ?? 0
     return {
       inChampSelect: true,

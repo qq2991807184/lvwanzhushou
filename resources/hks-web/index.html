@@ -35,6 +35,34 @@
         if (typeof openHero === "function") openHero(name, "builds", { pushHistory: false });
       });
     })();
+
+    // LvWan：选人自动弹窗轮询（2.5s）。页面开着时进入大乱斗选人/切换英雄，
+    // 自动打开对应英雄玩法页；后端已限定 queueId=450 或自定义嚎哭深渊地图。
+    // 不走原版 __HKS_EMBEDDED__ 轮询入口，避免连带触发它的自动云端保存流程。
+    (function () {
+      var hksPollLastKey = "";
+      setInterval(function () {
+        if (typeof openHero !== "function" || typeof getHero !== "function") return;
+        fetch("/api/hks/champ-select", { cache: "no-store" })
+          .then(function (res) { return res.json(); })
+          .then(function (payload) {
+            var data = payload && payload.ok === true ? payload.data : null;
+            if (!data || data.inChampSelect !== true || data.supportedMode !== true) {
+              hksPollLastKey = "";
+              return;
+            }
+            var name = String(data.heroName || "").trim();
+            if (!name || !getHero(name)) return;
+            var key = String(data.championId || 0) + ":" + name;
+            if (key === hksPollLastKey) return;
+            hksPollLastKey = key;
+            openHero(name, "builds", { pushHistory: false });
+          })
+          .catch(function () {
+            // LCU 未连接 / 接口暂不可用，静默
+          });
+      }, 2500);
+    })();
   </script>
 </body>
 </html>

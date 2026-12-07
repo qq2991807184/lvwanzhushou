@@ -99,7 +99,9 @@ describe('createHksWebDomainHandler', () => {
     const html = await res.text()
     expect(html).toContain('lvwan-open-hero')
     expect(html).toContain('openHero')
-    expect(html).not.toContain('setInterval')
+    // 页面自带 2.5s 自动轮询：开着海斗页时选人/换英雄直接弹对应玩法页
+    expect(html).toContain('setInterval')
+    expect(html).toContain('/api/hks/champ-select')
   })
 
   test('styles.css 含浮动按钮栈隐藏规则', async () => {
