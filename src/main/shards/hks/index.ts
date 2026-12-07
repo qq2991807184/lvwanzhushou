@@ -95,9 +95,8 @@ export class HksMain implements IAkariShardInitDispose {
 
   /**
    * 选人联动信息：基于 LeagueClient 同步状态（不主动请求 LCU）。
-   * 支持判断只看地图：嚎哭深渊（mapId=12）的选人阶段一律支持。
-   * 实测 queueId 有 450（匹配大乱斗）、2400（国服匹配）、0（自定义房）多种，
-   * 全部被 mapId=12 覆盖；嚎哭深渊不存在非大乱斗玩法，不会误命中。
+   * 所有模式都支持：只要处于英雄选择阶段就推送对应英雄玩法页
+   * （大乱斗/嚎哭深渊是海斗数据的主场，召唤师峡谷也可作参考）。
    */
   private async _getChampSelectInfo() {
     const data = this._leagueClient.data
@@ -105,8 +104,7 @@ export class HksMain implements IAkariShardInitDispose {
     if (data.gameflow.phase !== 'ChampSelect' || !champSession) {
       return { inChampSelect: false, supportedMode: false }
     }
-    const mapId = data.gameflow.session?.map?.id ?? 0
-    const supportedMode = mapId === 12
+    const supportedMode = true
     const me = champSession.myTeam.find((m) => m.cellId === champSession.localPlayerCellId)
     const championId = me?.championId ?? 0
     return {
@@ -136,11 +134,6 @@ export class HksMain implements IAkariShardInitDispose {
         const data = this._leagueClient.data
         const session = data.champSelect.session
         if (data.gameflow.phase !== 'ChampSelect' || !session) {
-          return 0
-        }
-        const gameflowSession = data.gameflow.session
-        const mapId = gameflowSession?.map?.id ?? 0
-        if (mapId !== 12) {
           return 0
         }
         const me = session.myTeam?.find((m) => m.cellId === session.localPlayerCellId)
