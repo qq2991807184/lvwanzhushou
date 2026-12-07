@@ -282,6 +282,13 @@ skinSwap:
   overlayOff: 关闭换肤浮窗
   overlayHint: 选人时贴客户端的小横条，点缩略图直接部署，不用切回主界面
   unapply: 撤销部署
+  custom:
+    title: 自定义皮肤（槽位映射）
+    warning: 把当前选中的皮肤包映射到其他英雄的皮肤槽位进游戏，属于非常规用法，被检测封号的风险比普通换肤高得多，风险自负。
+    championPlaceholder: 选择目标英雄
+    skinPlaceholder: 选择要映射到的皮肤槽位
+    apply: 映射部署
+    applying: 正在映射部署
   hintIncomplete: '引擎不完整，缺少：{{files}}——请重新解压安装包'
   hintGameDir: '游戏目录不存在：{{dir}}——请先到「设置」页选择英雄联盟安装目录'
   hintFallback: '自动兜底没成功：{{hint}}——进游戏前请手动挑一张'

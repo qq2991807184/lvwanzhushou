@@ -16,9 +16,6 @@
           <NButton size="small" quaternary :disabled="busy || (!state.hookRunning && !state.appliedSkinId)" @click="onUnapply">
             {{ t('skinSwap.unapply') }}
           </NButton>
-          <NButton size="small" quaternary :loading="refreshing" @click="() => refreshAll()">
-            {{ t('skinSwap.refresh') }}
-          </NButton>
         </div>
       </header>
 
@@ -300,6 +297,46 @@
                   </NCheckbox>
                 </div>
 
+                <!-- 自定义皮肤（槽位映射）：py 版内核 targetSkinId 参数的 UI 入口 -->
+                <div class="skx-preview__section skx-custom">
+                  <button type="button" class="skx-custom__toggle" @click="showCustomSlot = !showCustomSlot">
+                    <span class="skx-custom__arrow" :class="{ 'is-open': showCustomSlot }">▸</span>
+                    {{ t('skinSwap.custom.title') }}
+                  </button>
+                  <div v-if="showCustomSlot" class="skx-custom__body">
+                    <div class="skx-custom__warn">{{ t('skinSwap.custom.warning') }}</div>
+                    <NSelect
+                      v-model:value="customChampionId"
+                      size="tiny"
+                      filterable
+                      clearable
+                      :options="customChampionOptions"
+                      :placeholder="t('skinSwap.custom.championPlaceholder')"
+                      class="skx-custom__select"
+                    />
+                    <NSelect
+                      v-model:value="customSkinId"
+                      size="tiny"
+                      filterable
+                      clearable
+                      :options="customSkinOptions"
+                      :placeholder="t('skinSwap.custom.skinPlaceholder')"
+                      :disabled="!customChampionId"
+                      class="skx-custom__select"
+                    />
+                    <NButton
+                      size="tiny"
+                      type="warning"
+                      block
+                      :disabled="!customSkinId || !currentSkin || busy"
+                      :loading="customBusy"
+                      @click="onCustomApply"
+                    >
+                      {{ customBusy ? t('skinSwap.custom.applying') : t('skinSwap.custom.apply') }}
+                    </NButton>
+                  </div>
+                </div>
+
                 <div class="skx-preview__actions">
                   <NButton
                     type="primary"
@@ -537,6 +574,7 @@ import {
   NRadio,
   NRadioGroup,
   NScrollbar,
+  NSelect,
   NSpin,
   NSwitch,
   NTag,
@@ -595,7 +633,6 @@ const manualPath = ref('')
 const loadingChampions = ref(false)
 const loadingSkins = ref(false)
 const discoverBusy = ref(false)
-const refreshing = ref(false)
 const busy = ref(false)
 const deployingSkinId = ref<number | null>(null)
 
@@ -976,6 +1013,60 @@ async function onCleanExecute(): Promise<void> {
   }
 }
 
+// ---------- 自定义皮肤（槽位映射） ----------
+// py 版内核 apply(skinId, targetSkinId) 的槽位映射入口：把当前选中的皮肤包
+// 映射到任意英雄的任意皮肤槽位进游戏。主进程 IPC 本来就收 targetSkinId，这里只补 UI。
+
+const showCustomSlot = ref(false)
+const customChampionId = ref<number | null>(null)
+const customSkins = ref<UiSkin[]>([])
+const customSkinId = ref<number | null>(null)
+const customBusy = ref(false)
+
+const customChampionOptions = computed(() =>
+  champions.value
+    .filter((champion) => champion.skinCount > 0)
+    .map((champion) => ({ label: `${champion.name}（${champion.skinCount}）`, value: champion.id }))
+)
+
+const customSkinOptions = computed(() =>
+  customSkins.value
+    .filter((skin) => !skin.chroma)
+    .map((skin) => ({ label: skinLabel(skin), value: skin.id }))
+)
+
+watch(customChampionId, async (id) => {
+  customSkins.value = []
+  customSkinId.value = null
+  if (!id) return
+  try {
+    // 目标英雄与当前浏览的英雄多半不同，单独拉一份它的皮肤槽位列表
+    customSkins.value = await skinSwap.getSkins(id)
+  } catch {
+    // 加载失败选择器留空即可，不弹窗打断
+  }
+})
+
+async function onCustomApply(): Promise<void> {
+  const skin = currentSkin.value
+  const targetSkinId = customSkinId.value
+  if (!skin || !targetSkinId || customBusy.value) return
+  customBusy.value = true
+  deployingSkinId.value = skin.id
+  message.info(`${t('skinSwap.custom.applying')}：${t('skinSwap.applyToastHint')}`)
+  try {
+    const result = await skinSwap.applySkin(skin.id, targetSkinId)
+    if (result.ok) message.success(result.message || t('skinSwap.applySuccess'))
+    else message.warning(result.message || t('skinSwap.applyFailed'))
+  } catch {
+    message.error(t('skinSwap.applyFailed'))
+  } finally {
+    customBusy.value = false
+    deployingSkinId.value = null
+    await refreshAll()
+  }
+}
+
 // ---------- 其余交互 ----------
 
 function roleLabel(role: SkinRoleOption): string {
@@ -1034,7 +1125,6 @@ function toggleRole(key: string): void {
 }
 
 async function refreshAll(includeChampions = false): Promise<void> {
-  refreshing.value = true
   try {
     const [nextState, nextLogs, nextStats] = await Promise.all([
       skinSwap.getState(),
@@ -1047,8 +1137,6 @@ async function refreshAll(includeChampions = false): Promise<void> {
     if (includeChampions) await loadChampions()
   } catch {
     message.warning(t('skinSwap.loadFailed'))
-  } finally {
-    refreshing.value = false
   }
 }
 
@@ -1166,25 +1254,34 @@ function onAutoApplyChange(value: boolean): void {
 }
 
 async function onAutoFallback(value: boolean): Promise<void> {
+  state.value = { ...state.value, autoFallback: value }
   try {
     state.value = await skinSwap.setAutoFallback(value)
   } catch {
+    state.value = { ...state.value, autoFallback: !value }
     message.warning(t('skinSwap.unsupported'))
   }
 }
 
 async function onWatchToggle(): Promise<void> {
+  // 乐观更新：先本地翻转立刻反馈，IPC 回包再对齐主进程快照
+  const next = !state.value.watchEnabled
+  state.value = { ...state.value, watchEnabled: next }
   try {
-    state.value = await skinSwap.watchToggle(!state.value.watchEnabled)
+    state.value = await skinSwap.watchToggle(next)
   } catch {
+    state.value = { ...state.value, watchEnabled: !next }
     message.warning(t('skinSwap.unsupported'))
   }
 }
 
 async function onOverlayToggle(): Promise<void> {
+  const next = !state.value.overlayEnabled
+  state.value = { ...state.value, overlayEnabled: next }
   try {
-    state.value = await skinSwap.setOverlayEnabled(!state.value.overlayEnabled)
+    state.value = await skinSwap.setOverlayEnabled(next)
   } catch {
+    state.value = { ...state.value, overlayEnabled: !next }
     message.warning(t('skinSwap.unsupported'))
   }
 }
@@ -1455,9 +1552,10 @@ onUnmounted(() => {
 
 .skx {
   display: flex;
-  flex: none;
+  /* 撑满页面剩余高度，不再写死 clamp——窗口高就多显示，不留大片空白 */
+  flex: 1 1 auto;
   gap: 0;
-  height: clamp(460px, calc(100vh - 340px), 780px);
+  min-height: 460px;
   border: 1px solid var(--divider-color, rgba(255, 255, 255, 0.08));
   border-radius: 12px;
   background: var(--bg-color-2, rgba(255, 255, 255, 0.02));
@@ -2018,6 +2116,58 @@ onUnmounted(() => {
   gap: 6px 14px;
   margin-top: 12px;
   font-size: 12px;
+}
+
+/* ---- 自定义皮肤（槽位映射） ---- */
+
+.skx-custom {
+  margin-top: 12px;
+}
+
+.skx-custom__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text-color-2, #bbb);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.skx-custom__toggle:hover {
+  color: var(--text-color-1, #eee);
+}
+
+.skx-custom__arrow {
+  display: inline-block;
+  transition: transform 0.15s ease;
+}
+
+.skx-custom__arrow.is-open {
+  transform: rotate(90deg);
+}
+
+.skx-custom__body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.skx-custom__warn {
+  padding: 6px 8px;
+  border: 1px solid rgba(250, 173, 20, 0.35);
+  border-radius: 6px;
+  background: rgba(250, 173, 20, 0.1);
+  color: #faad14;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.skx-custom__select {
+  width: 100%;
 }
 
 .skx-preview__actions {

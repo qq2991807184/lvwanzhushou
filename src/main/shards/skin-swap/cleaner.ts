@@ -250,8 +250,9 @@ async function listHijackDlls(
   installRoot: string,
   deps: CleanerDeps = {}
 ): Promise<CleanTargetItem[]> {
-  // 按签名判定，不按文件名名单：Game/LeagueClient 一级目录下的所有 DLL，
-  // 官方（Riot/微软）签名且无隐藏属性 → 游戏自带，跳过；其余一律列为可疑。
+  // 候选集收窄：换肤工具实际只会丢「经典劫持名 DLL」（proxy 劫持名名单），
+  // 再加一条兜底——带隐藏/系统属性的 DLL（非法注入的强特征）。
+  // 其余非官方签名的 DLL（腾讯组件、游戏自带运行库等）不进清单，避免清理面板一大屏噪音。
   const found: { label: string; full: string }[] = []
   for (const sub of ['Game', 'LeagueClient']) {
     for (const entry of firstLevelEntries(path.join(installRoot, sub))) {
@@ -264,6 +265,7 @@ async function listHijackDlls(
   if (!found.length) {
     return []
   }
+  const proxyNameSet = new Set(HIJACK_DLL_NAMES.map((name) => name.toLowerCase()))
   const readSignatures = deps.readSignatures ?? readDllSignatures
   const signatures = await readSignatures(found.map((f) => f.full))
   const items: CleanTargetItem[] = []
@@ -274,6 +276,10 @@ async function listHijackDlls(
       : 'unknown'
     // 隐藏/系统属性是非法注入的强特征（正规游戏文件不会隐藏自己）：即使有签名也降级为 unknown
     const hidden = /hidden|system/i.test(info?.attributes ?? '')
+    const inProxyList = proxyNameSet.has(path.basename(f.full).toLowerCase())
+    if (!inProxyList && !hidden) {
+      continue
+    }
     if (origin === 'official' && !hidden) {
       continue
     }

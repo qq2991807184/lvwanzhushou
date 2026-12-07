@@ -52,7 +52,9 @@ const SIGNATURES: Record<string, HijackDllSignature> = {
     product: '',
     description: '',
     attributes: 'Hidden, System, Archive'
-  }
+  },
+  // 非劫持名单名 + 无隐藏属性：即使无签名也不是候选，不进清单
+  'tasbase.dll': { signer: '', company: 'TAS', product: '', description: '' }
 }
 
 const testDeps = (extra: Partial<CleanerDeps> = {}): CleanerDeps => ({
@@ -82,6 +84,7 @@ function setupFixture(): string {
   writeFile('Game/LeagueOfSettings.ini', 8)
   // LeagueClient/：劫持 DLL + 官方目录
   writeFile('LeagueClient/version.dll', 4096)
+  writeFile('LeagueClient/tasbase.dll', 512)
   writeFile('LeagueClient/plugins/rads_user_kernel.xml', 64)
   writeFile('LeagueClient/config/league_client_settings.yaml', 32)
   writeFile('LeagueClient/crash.dmp', 256)
@@ -109,7 +112,7 @@ describe('classifyDllOrigin 来源识别', () => {
 })
 
 describe('scanCleanTargets 三级分级 + 来源标注', () => {
-  it('可疑 DLL：非官方签名全列，官方签名跳过，隐藏属性降级 unknown', async () => {
+  it('可疑 DLL：只列劫持名单名或隐藏属性，其余非官方 DLL 不进清单', async () => {
     setupFixture()
     const result = await scanCleanTargets(path.join(tempRoot, 'Game'), testDeps())
     const byLabel = Object.fromEntries(result.hijackDlls.map((item) => [item.label, item]))
@@ -120,6 +123,8 @@ describe('scanCleanTargets 三级分级 + 来源标注', () => {
     expect(byLabel['LeagueClient/version.dll'].source).toContain('无数字签名')
     // Riot 签名的 netbios.DLL 是游戏自带 → 不列
     expect(byLabel['Game/netbios.DLL']).toBeUndefined()
+    // 非劫持名单名 + 无隐藏属性的无签名 DLL（tasbase.dll）不是候选 → 不列
+    expect(byLabel['LeagueClient/tasbase.dll']).toBeUndefined()
     // 有第三方签名但带隐藏属性 → 强制降级 unknown + 标注
     expect(byLabel['Game/mystery.dll'].hidden).toBe(true)
     expect(byLabel['Game/mystery.dll'].origin).toBe('unknown')

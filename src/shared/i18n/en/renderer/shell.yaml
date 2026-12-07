@@ -283,6 +283,13 @@ skinSwap:
   overlayOff: Disable skin overlay
   overlayHint: A small bar attached to the client during champion select; click a thumbnail to deploy without switching windows
   unapply: Revert deployment
+  custom:
+    title: Custom skin (slot mapping)
+    warning: Maps the currently selected skin package onto another champion's skin slot in game. Non-standard usage with a much higher ban-detection risk than normal skin swapping - use at your own risk.
+    championPlaceholder: Pick target champion
+    skinPlaceholder: Pick the skin slot to map onto
+    apply: Deploy mapping
+    applying: Deploying mapping
   hintIncomplete: 'Incomplete engine, missing: {{files}} — please re-extract the installer'
   hintGameDir: 'Game directory does not exist: {{dir}} — select the League of Legends install directory in Settings first'
   hintFallback: 'Auto fallback failed: {{hint}} — pick a skin manually before entering game'

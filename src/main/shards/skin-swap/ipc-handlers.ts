@@ -96,14 +96,19 @@ export class SkinSwapIpcHandlers {
       return this._setNetwork(patch ?? {})
     })
 
-    ipc.onCall(namespace, 'watchToggle', (_, enabled: boolean) => this._watcher.setEnabled(Boolean(enabled)))
+    // 三个开关都返回完整快照：渲染层把返回值 normalizeState 后直接整包替换 state，
+    // 之前返回零散字段导致 UI 要等下一轮轮询才更新，开关看起来「反应慢」
+    ipc.onCall(namespace, 'watchToggle', (_, enabled: boolean) => {
+      this._watcher.setEnabled(Boolean(enabled))
+      return this._state.snapshot()
+    })
     ipc.onCall(namespace, 'setAutoFallback', (_, enabled: boolean) => {
       this._state.setAutoFallback(Boolean(enabled))
-      return this._state.autoFallback
+      return this._state.snapshot()
     })
     ipc.onCall(namespace, 'setOverlayEnabled', (_, enabled: boolean) => {
       this._state.setOverlayEnabled(Boolean(enabled))
-      return this._state.overlayEnabled
+      return this._state.snapshot()
     })
 
     ipc.onCall(namespace, 'detectGameDirectory', () => {
