@@ -21,78 +21,72 @@
         <NButton size="tiny" quaternary :title="t('skinSwap.inGame.collapse')" @click="onToggleCollapse(true)">–</NButton>
       </header>
 
-    <div v-if="!state.enabled" class="swap-overlay__disabled">
-      {{ t('skinSwap.disabledHint') }}
-    </div>
-
-    <NInput
-      v-else
-      v-model:value="query"
-      size="tiny"
-      clearable
-      :placeholder="t('skinSwap.inGame.search')"
-    />
-
-    <NScrollbar v-if="state.enabled" class="swap-overlay__list">
-      <div v-if="!championId" class="swap-overlay__empty">
-        {{ t('skinSwap.inGame.noChampion') }}
+      <div v-if="!state.enabled" class="swap-overlay__disabled">
+        {{ t('skinSwap.disabledHint') }}
       </div>
-      <div v-else-if="!filteredMains.length" class="swap-overlay__empty">
-        {{ t('skinSwap.inGame.noCandidates') }}
-      </div>
-      <div v-else class="swap-overlay__grid">
-        <div
-          v-for="skin in filteredMains"
-          :key="skin.id"
-          class="swap-card"
-          :class="{ 'swap-card--applied': skin.id === state.appliedSkinId }"
-          @click="onApply(skin.id)"
-        >
-          <div class="swap-card__media">
-            <img
-              v-if="previewSrc(skin)"
-              :src="previewSrc(skin)"
-              :alt="skinLabel(skin)"
-              loading="lazy"
-              @error="onPreviewError(skin)"
-            />
-            <span v-else class="swap-card__placeholder">{{ skinLabel(skin).slice(0, 2) }}</span>
-            <span v-if="busySkinId === skin.id" class="swap-card__loading">…</span>
-            <span v-else-if="skin.id === state.appliedSkinId" class="swap-card__check">✓</span>
-            <span
-              v-if="chromasOf(skin.id).length"
-              class="swap-card__chroma-btn"
-              title="炫彩"
-              @click.stop="toggleChroma(skin.id)"
-            >
-              ◑ {{ chromasOf(skin.id).length }}
-            </span>
-            <!-- 官方样式：皮肤名压在原画底部渐变条上，不再单独占一行 -->
-            <span class="swap-card__name" :title="skinLabel(skin)">{{ skinLabel(skin) }}</span>
-          </div>
 
-          <div v-if="chromaOpenId === skin.id" class="swap-card__chromas" @click.stop>
-            <button
-              v-for="chroma in chromasOf(skin.id)"
-              :key="chroma.id"
-              class="swap-chroma"
-              :class="{ 'swap-chroma--applied': chroma.id === state.appliedSkinId }"
-              :style="{ '--chroma-color': chroma.chromaColor || 'transparent' }"
-              :title="skinLabel(chroma)"
-              @click="onApply(chroma.id)"
+      <!-- 长条模式：横向一排卡片滚动，对齐官方皮肤轮播条 -->
+      <div v-else class="swap-overlay__body">
+        <div v-if="!championId" class="swap-overlay__empty">
+          {{ t('skinSwap.inGame.noChampion') }}
+        </div>
+        <div v-else-if="!mains.length" class="swap-overlay__empty">
+          {{ t('skinSwap.inGame.noCandidates') }}
+        </div>
+        <div v-else class="swap-overlay__row">
+          <template v-for="skin in mains" :key="skin.id">
+            <div
+              class="swap-card"
+              :class="{ 'swap-card--applied': skin.id === state.appliedSkinId }"
+              @click="onApply(skin.id)"
             >
-              <img
-                v-if="chromaSrc(chroma)"
-                :src="chromaSrc(chroma)"
-                loading="lazy"
-                @error="onChromaError(chroma)"
-              />
-              <span v-else>{{ skinLabel(chroma).slice(0, 1) }}</span>
-            </button>
-          </div>
+              <div class="swap-card__media">
+                <img
+                  v-if="previewSrc(skin)"
+                  :src="previewSrc(skin)"
+                  :alt="skinLabel(skin)"
+                  loading="lazy"
+                  @error="onPreviewError(skin)"
+                />
+                <span v-else class="swap-card__placeholder">{{ skinLabel(skin).slice(0, 2) }}</span>
+                <span v-if="busySkinId === skin.id" class="swap-card__loading">…</span>
+                <span v-else-if="skin.id === state.appliedSkinId" class="swap-card__check">✓</span>
+                <span
+                  v-if="chromasOf(skin.id).length"
+                  class="swap-card__chroma-btn"
+                  title="炫彩"
+                  @click.stop="toggleChroma(skin.id)"
+                >
+                  ◑ {{ chromasOf(skin.id).length }}
+                </span>
+                <!-- 官方样式：皮肤名压在原画底部渐变条上 -->
+                <span class="swap-card__name" :title="skinLabel(skin)">{{ skinLabel(skin) }}</span>
+              </div>
+            </div>
+
+            <!-- 炫彩在该卡片右侧内联展开，避免被横向滚动裁剪 -->
+            <div v-if="chromaOpenId === skin.id" class="swap-card__chromas" @click.stop>
+              <button
+                v-for="chroma in chromasOf(skin.id)"
+                :key="chroma.id"
+                class="swap-chroma"
+                :class="{ 'swap-chroma--applied': chroma.id === state.appliedSkinId }"
+                :style="{ '--chroma-color': chroma.chromaColor || 'transparent' }"
+                :title="skinLabel(chroma)"
+                @click="onApply(chroma.id)"
+              >
+                <img
+                  v-if="chromaSrc(chroma)"
+                  :src="chromaSrc(chroma)"
+                  loading="lazy"
+                  @error="onChromaError(chroma)"
+                />
+                <span v-else>{{ skinLabel(chroma).slice(0, 1) }}</span>
+              </button>
+            </div>
+          </template>
         </div>
       </div>
-    </NScrollbar>
     </template>
   </div>
 </template>
@@ -105,7 +99,7 @@ import { SkinSwapRenderer, normalizeState, type UiSkin } from '@renderer-shared/
 import type { SkinSwapStateSnapshot } from '@shared/shards/skin-swap'
 import type { ChampSelectSession } from '@shared/types/league-client/champ-select'
 import { useTranslation } from 'i18next-vue'
-import { NButton, NInput, NScrollbar, useMessage } from 'naive-ui'
+import { NButton, useMessage } from 'naive-ui'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 
 import { WindowManagerRenderer } from '@renderer-shared/shards/window-manager'
@@ -135,7 +129,6 @@ function onToggleCollapse(collapse: boolean): void {
 const state = ref<SkinSwapStateSnapshot>(normalizeState(null))
 const skins = ref<UiSkin[]>([])
 const championId = ref(0)
-const query = ref('')
 const busy = ref(false)
 const busySkinId = ref<number | null>(null)
 const chromaOpenId = ref<number | null>(null)
@@ -150,19 +143,6 @@ let pollTimer: ReturnType<typeof setInterval> | null = null
 const mains = computed(() => skins.value.filter((skin) => !skin.chroma))
 const chromas = computed(() => skins.value.filter((skin) => skin.chroma))
 const chromaTotal = computed(() => chromas.value.length)
-
-const filteredMains = computed(() => {
-  const filter = query.value.trim().toLowerCase()
-  if (!filter) return mains.value
-  return mains.value.filter((skin) => {
-    return (
-      (skin.nameZh || '').toLowerCase().includes(filter) ||
-      skin.name.toLowerCase().includes(filter) ||
-      (skin.alias || '').toLowerCase().includes(filter) ||
-      String(skin.id % 1000).includes(filter)
-    )
-  })
-})
 
 const championName = computed(() => {
   return (
@@ -336,7 +316,7 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
-/* 尺寸跟随 BrowserWindow（展开 340x430 / 收起 200x44），不再写死 */
+/* 尺寸跟随 BrowserWindow（展开=覆盖轮播条的长条 / 收起=胶囊条），不再写死 */
 html,
 body,
 #app {
@@ -355,8 +335,8 @@ body,
   height: 100%;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 8px;
+  gap: 4px;
+  padding: 6px 8px;
   border-radius: 4px;
   background: rgba(6, 16, 26, 0.94);
   border: 1px solid rgba(200, 178, 120, 0.35);
@@ -416,7 +396,7 @@ body,
 
 .swap-overlay__disabled {
   flex: none;
-  padding: 6px 8px;
+  padding: 4px 8px;
   border-radius: 3px;
   font-size: 11px;
   line-height: 1.4;
@@ -425,25 +405,48 @@ body,
   border: 1px solid rgba(250, 173, 20, 0.25);
 }
 
-.swap-overlay__list {
+/* ---- 长条模式：横向一排卡片 ---- */
+
+.swap-overlay__body {
   flex: 1;
   min-height: 0;
+  display: flex;
+  flex-direction: column;
 }
 
 .swap-overlay__empty {
-  padding: 24px 8px;
-  text-align: center;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   opacity: 0.55;
 }
 
-.swap-overlay__grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.swap-overlay__row {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
   gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
   padding: 2px;
 }
 
+.swap-overlay__row::-webkit-scrollbar {
+  height: 4px;
+}
+
+.swap-overlay__row::-webkit-scrollbar-thumb {
+  background: rgba(200, 178, 120, 0.35);
+  border-radius: 2px;
+}
+
 .swap-card {
+  flex: none;
+  width: 120px;
+  display: flex;
+  flex-direction: column;
   border-radius: 3px;
   border: 1px solid rgba(200, 178, 120, 0.25);
   background: rgba(255, 255, 255, 0.04);
@@ -536,12 +539,19 @@ body,
   white-space: nowrap;
 }
 
+/* 炫彩：内联在该卡片右侧的竖向窄条里 */
 .swap-card__chromas {
+  flex: none;
   display: flex;
   flex-wrap: wrap;
+  align-content: center;
   gap: 4px;
-  padding: 4px 6px 6px;
-  border-top: 1px solid rgba(200, 178, 120, 0.2);
+  max-width: 120px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  border: 1px solid rgba(200, 178, 120, 0.2);
+  background: rgba(255, 255, 255, 0.03);
+  overflow-y: auto;
 }
 
 .swap-chroma {

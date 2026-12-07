@@ -1,4 +1,4 @@
-// 选人换肤浮窗：选人阶段自动出现在客户端「皮肤轮播」右侧（用户指定的锚点）。
+// 选人换肤浮窗：选人阶段以「长条」形态覆盖客户端官方皮肤轮播条的位置。
 // 预览图走 LCU 本地资源（akari://league-client 代理），每张皮肤都有图，不依赖远程。
 import { getLeagueClientWindowPlacement, NATIVE_SUPPORT } from '@main/native'
 import icon from '@resources/LA_ICON.ico?asset&asarUnpack'
@@ -16,17 +16,26 @@ export class AkariSkinSwapWindow extends BaseAkariWindow<
   static readonly NAMESPACE_SUFFIX = 'skin-swap-window'
   static readonly HTML_ENTRY = 'skin-swap-window.html'
   static readonly TITLE = 'LvWan Skin Swap'
-  static readonly BASE_WIDTH = 340
-  static readonly BASE_HEIGHT = 430
 
   /** 收起态胶囊尺寸（仿官方皮肤面板的 − 交互：− 收起成小条，点开还原） */
   static readonly COLLAPSED_WIDTH = 200
   static readonly COLLAPSED_HEIGHT = 44
 
-  /** 浮窗锚点：客户端宽度比例——皮肤轮播条右缘（用户框选位置，轮播条占宽约 31%~68%） */
-  static readonly ANCHOR_X_RATIO = 0.68
-  /** 贴客户端右/下边缘的安全边距 */
-  static readonly EDGE_MARGIN = 12
+  /**
+   * 展开态 = 长条，尺寸跟随客户端窗口，刚好覆盖官方皮肤轮播条：
+   * 轮播条横向约占客户端宽度 31%~68%（用户框选），纵向贴底。
+   * 宽度 = 0.37 * 客户端宽，钳制在 [420, 800]；高度固定。
+   */
+  static readonly STRIP_MIN_WIDTH = 420
+  static readonly STRIP_MAX_WIDTH = 800
+  static readonly STRIP_HEIGHT = 150
+
+  /** 官方轮播条左缘在客户端宽度中的比例 */
+  static readonly CAROUSEL_LEFT_RATIO = 0.31
+  /** 官方轮播条宽度占客户端宽度的比例 */
+  static readonly CAROUSEL_WIDTH_RATIO = 0.37
+  /** 贴客户端底部的安全边距 */
+  static readonly EDGE_MARGIN = 8
   static readonly POSITION_POLL_INTERVAL = 1500
 
   private _positionTimer: NodeJS.Timeout | null = null
@@ -36,8 +45,8 @@ export class AkariSkinSwapWindow extends BaseAkariWindow<
     const settings = new SkinSwapWindowSettings()
 
     super(_context, AkariSkinSwapWindow.NAMESPACE_SUFFIX, state, settings, {
-      baseWidth: AkariSkinSwapWindow.BASE_WIDTH,
-      baseHeight: AkariSkinSwapWindow.BASE_HEIGHT,
+      baseWidth: AkariSkinSwapWindow.STRIP_MIN_WIDTH,
+      baseHeight: AkariSkinSwapWindow.STRIP_HEIGHT,
       // 下限放宽到胶囊尺寸：收起态要能 setSize 到 200x44
       minWidth: AkariSkinSwapWindow.COLLAPSED_WIDTH,
       minHeight: AkariSkinSwapWindow.COLLAPSED_HEIGHT,
@@ -135,8 +144,8 @@ export class AkariSkinSwapWindow extends BaseAkariWindow<
   }
 
   /**
-   * 贴到客户端皮肤轮播条的右侧（用户箭头指定位置）：
-   * 轮播条在客户端底部中央，其右侧空白区 = 横向 72% 起、纵向贴底收边。
+   * 长条浮窗贴到官方皮肤轮播条的位置并按客户端尺寸定宽：
+   * 左缘对齐轮播条左缘（0.31），宽度 = 轮播条宽（0.37），纵向贴底。
    * placement 返回的是 DPI 归一化逻辑坐标，与 Electron setPosition 的 DIP 一致。
    */
   private _repositionToClientWindow() {
@@ -150,14 +159,28 @@ export class AkariSkinSwapWindow extends BaseAkariWindow<
         return
       }
 
-      const [width, height] = this._window.getSize() ?? [AkariSkinSwapWindow.BASE_WIDTH, AkariSkinSwapWindow.BASE_HEIGHT]
-      const x = Math.min(
-        info.left + Math.round(info.width * AkariSkinSwapWindow.ANCHOR_X_RATIO),
-        info.left + info.width - width - AkariSkinSwapWindow.EDGE_MARGIN
-      )
+      // 尺寸跟随客户端：宽度贴轮播条宽度，收起态保持胶囊尺寸
+      const [w, h] = this.state.collapsed
+        ? [AkariSkinSwapWindow.COLLAPSED_WIDTH, AkariSkinSwapWindow.COLLAPSED_HEIGHT]
+        : [
+            Math.min(
+              AkariSkinSwapWindow.STRIP_MAX_WIDTH,
+              Math.max(
+                AkariSkinSwapWindow.STRIP_MIN_WIDTH,
+                Math.round(info.width * AkariSkinSwapWindow.CAROUSEL_WIDTH_RATIO)
+              )
+            ),
+            AkariSkinSwapWindow.STRIP_HEIGHT
+          ]
+      const [curW, curH] = this._window.getSize() ?? [w, h]
+      if (curW !== w || curH !== h) {
+        this._window.setSize(w, h)
+      }
+
+      const x = info.left + Math.round(info.width * AkariSkinSwapWindow.CAROUSEL_LEFT_RATIO)
       const y = Math.max(
         info.top + AkariSkinSwapWindow.EDGE_MARGIN,
-        info.top + info.height - height - AkariSkinSwapWindow.EDGE_MARGIN
+        info.top + info.height - h - AkariSkinSwapWindow.EDGE_MARGIN
       )
       this._window.setPosition(x, y)
     } catch (error) {
@@ -210,11 +233,7 @@ export class AkariSkinSwapWindow extends BaseAkariWindow<
       return
     }
     this.state.setCollapsed(collapsed)
-    const [width, height] = collapsed
-      ? [AkariSkinSwapWindow.COLLAPSED_WIDTH, AkariSkinSwapWindow.COLLAPSED_HEIGHT]
-      : [AkariSkinSwapWindow.BASE_WIDTH, AkariSkinSwapWindow.BASE_HEIGHT]
-    this._window.setSize(width, height)
-    // 尺寸变了重新贴一次锚点，保持右缘对齐轮播条右缘
+    // 尺寸与位置都由 _repositionToClientWindow 统一处理（长条尺寸跟随客户端）
     this._repositionToClientWindow()
   }
 

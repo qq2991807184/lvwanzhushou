@@ -55,7 +55,23 @@
               return;
             }
             var name = String(data.heroName || "").trim();
-            if (!name || !getHero(name)) return;
+            if (!name || !getHero(name)) {
+              // 可见诊断：处于大乱斗选人却匹配不到玩法数据时提示一次，避免静默失败
+              var failKey = "diag:" + String(data.championId || 0) + ":" + name;
+              if (data.championId && failKey !== hksToastLastKey) {
+                hksToastLastKey = failKey;
+                if (typeof showToast === "function") {
+                  showToast(
+                    name
+                      ? "选人联动：玩法数据中未找到「" + name + "」，未自动打开"
+                      : "选人联动：未识别到英雄 id=" + data.championId + " 的玩法数据",
+                    "warning",
+                    2600
+                  );
+                }
+              }
+              return;
+            }
             if (state.view === "hero" && state.selectedHero === name) return;
             openHero(name, "builds", { pushHistory: false });
             var key = String(data.championId || 0) + ":" + name;

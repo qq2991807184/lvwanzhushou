@@ -95,9 +95,9 @@ export class HksMain implements IAkariShardInitDispose {
 
   /**
    * 选人联动信息：基于 LeagueClient 同步状态（不主动请求 LCU）。
-   * 与原版海斗一致，仅在海克斯大乱斗的英雄选择阶段生效：
-   * 匹配/排位走 queueId=450；自定义大乱斗房间 queueId 为 0，按地图 id=12
-   * （嚎哭深渊）兜底——普通自定义召唤师峡谷不会误命中。
+   * 支持判断只看地图：嚎哭深渊（mapId=12）的选人阶段一律支持。
+   * 实测 queueId 有 450（匹配大乱斗）、2400（国服匹配）、0（自定义房）多种，
+   * 全部被 mapId=12 覆盖；嚎哭深渊不存在非大乱斗玩法，不会误命中。
    */
   private async _getChampSelectInfo() {
     const data = this._leagueClient.data
@@ -105,10 +105,8 @@ export class HksMain implements IAkariShardInitDispose {
     if (data.gameflow.phase !== 'ChampSelect' || !champSession) {
       return { inChampSelect: false, supportedMode: false }
     }
-    const gameflowSession = data.gameflow.session
-    const queueId = gameflowSession?.gameData?.queue?.id ?? 0
-    const mapId = gameflowSession?.map?.id ?? 0
-    const supportedMode = queueId === 450 || (queueId !== 450 && mapId === 12)
+    const mapId = data.gameflow.session?.map?.id ?? 0
+    const supportedMode = mapId === 12
     const me = champSession.myTeam.find((m) => m.cellId === champSession.localPlayerCellId)
     const championId = me?.championId ?? 0
     return {
@@ -141,9 +139,8 @@ export class HksMain implements IAkariShardInitDispose {
           return 0
         }
         const gameflowSession = data.gameflow.session
-        const queueId = gameflowSession?.gameData?.queue?.id ?? 0
         const mapId = gameflowSession?.map?.id ?? 0
-        if (queueId !== 450 && mapId !== 12) {
+        if (mapId !== 12) {
           return 0
         }
         const me = session.myTeam?.find((m) => m.cellId === session.localPlayerCellId)
@@ -155,8 +152,16 @@ export class HksMain implements IAkariShardInitDispose {
         }
         const heroName = this.tierService.getHeroNameByChampionId(championId)
         if (!heroName) {
+          this._logger.warn({
+            message: `选人联动：championId=${championId} 未匹配到海斗英雄名，跳过推送`,
+            namespace: HksMain.id
+          })
           return
         }
+        this._logger.info({
+          message: `选人联动推送：${championId} ${heroName}`,
+          namespace: HksMain.id
+        })
         this._ipc.sendEvent(HksMain.id, 'champ-select-hero', { championId, heroName })
       }
     )
