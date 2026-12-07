@@ -69,6 +69,7 @@ export class HksMain implements IAkariShardInitDispose {
     this._ipcHandlers.register()
     this._setupWebProtocol()
     this._startAutoCloudSync()
+    this._setupChampSelectPush()
   }
 
   async onDispose() {
@@ -124,6 +125,41 @@ export class HksMain implements IAkariShardInitDispose {
       'syncing',
       'lastSync'
     ])
+  }
+
+  /**
+   * 选人事件推送（秒弹链路）：mobx reaction 盯住「大乱斗选人阶段的本地英雄 id」，
+   * 锁定 / 换英雄 / 重随的瞬间推 `champ-select-hero` 事件给渲染层，
+   * 由海斗页打开对应玩法页。2.5s 轮询保留作兜底，两条路径都在海斗页内幂等。
+   */
+  private _setupChampSelectPush() {
+    this._mobxUtils.reaction(
+      () => {
+        const data = this._leagueClient.data
+        const session = data.champSelect.session
+        if (data.gameflow.phase !== 'ChampSelect' || !session) {
+          return 0
+        }
+        const gameflowSession = data.gameflow.session
+        const queueId = gameflowSession?.gameData?.queue?.id ?? 0
+        const mapId = gameflowSession?.map?.id ?? 0
+        if (queueId !== 450 && mapId !== 12) {
+          return 0
+        }
+        const me = session.myTeam?.find((m) => m.cellId === session.localPlayerCellId)
+        return me?.championId ?? 0
+      },
+      (championId) => {
+        if (!championId) {
+          return
+        }
+        const heroName = this.tierService.getHeroNameByChampionId(championId)
+        if (!heroName) {
+          return
+        }
+        this._ipc.sendEvent(HksMain.id, 'champ-select-hero', { championId, heroName })
+      }
+    )
   }
 
   /**

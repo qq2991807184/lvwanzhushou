@@ -65,4 +65,14 @@ export class HksRenderer implements IAkariShardInitDispose {
   }> {
     return this._context.ipc.call(HKS_MAIN_NAMESPACE, 'getChampSelect')
   }
+
+  /**
+   * 订阅选人事件推送（秒弹链路）：大乱斗选人阶段锁定/换英雄的瞬间，
+   * 主进程推 { championId, heroName }。返回取消订阅函数。
+   */
+  onChampSelectHero(
+    fn: (payload: { championId: number; heroName: string }) => void
+  ): () => void {
+    return this._context.ipc.onEvent(HKS_MAIN_NAMESPACE, 'champ-select-hero', fn)
+  }
 }

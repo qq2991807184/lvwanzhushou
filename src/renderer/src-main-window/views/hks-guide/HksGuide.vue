@@ -15,7 +15,7 @@
 </template>
 
 <script setup lang="ts">
-import { onActivated, ref } from 'vue'
+import { onActivated, onMounted, onUnmounted, ref } from 'vue'
 import { NSpin } from 'naive-ui'
 import { useTranslation } from 'i18next-vue'
 import { useInstance } from '@renderer-shared/shards'
@@ -28,9 +28,10 @@ const loaded = ref(false)
 const frameRef = ref<HTMLIFrameElement | null>(null)
 
 /**
- * 选人联动（两层）：
- * 1. 内嵌页自带 2.5s 轮询 /api/hks/champ-select，页面开着时自动跳对应英雄玩法；
- * 2. 这里在页面激活/首次加载时再补一枪 postMessage，覆盖「先开页后进选人」的时序。
+ * 选人联动（三层）：
+ * 1. 秒弹：主进程 reaction 盯选人变化推 `champ-select-hero` 事件，这里 postMessage 给内嵌页；
+ * 2. 内嵌页自带 2.5s 轮询兜底，页面开着时也能跟上联动；
+ * 3. 页面激活/首次加载时再补一枪 postMessage，覆盖「先开页后进选人」的时序。
  */
 async function openHeroIfInChampSelect() {
   try {
@@ -54,6 +55,24 @@ function onFrameLoad() {
 
 onActivated(() => {
   openHeroIfInChampSelect()
+})
+
+let disposeChampSelectPush: (() => void) | null = null
+
+onMounted(() => {
+  disposeChampSelectPush = hksRenderer.onChampSelectHero((payload) => {
+    const name = String(payload?.heroName ?? '').trim()
+    if (!name) return
+    frameRef.value?.contentWindow?.postMessage(
+      { type: 'lvwan-open-hero', heroName: name },
+      'akari://hksweb'
+    )
+  })
+})
+
+onUnmounted(() => {
+  disposeChampSelectPush?.()
+  disposeChampSelectPush = null
 })
 </script>
 
