@@ -1,5 +1,7 @@
 import { IAkariShardInitDispose, Shard } from '@shared/akari-shard'
 
+import { BrowserWindow } from 'electron'
+
 import { AkariProtocolMain } from '../akari-protocol'
 import { AkariIpcMain } from '../ipc'
 import { LeagueClientMain } from '../league-client'
@@ -24,6 +26,8 @@ export class HksMain implements IAkariShardInitDispose {
   private readonly _ipcHandlers: HksIpcHandlers
   private _autoSyncTimer: NodeJS.Timeout | null = null
   private _manualSync: ((manual: boolean) => Promise<void>) | null = null
+  /** iframe 注入重试定时器 */
+  private _pushRetryTimer: NodeJS.Timeout | null = null
 
   constructor(
     loggerFactory: LoggerFactoryMain,
@@ -76,6 +80,10 @@ export class HksMain implements IAkariShardInitDispose {
     if (this._autoSyncTimer) {
       clearInterval(this._autoSyncTimer)
       this._autoSyncTimer = null
+    }
+    if (this._pushRetryTimer) {
+      clearInterval(this._pushRetryTimer)
+      this._pushRetryTimer = null
     }
   }
 
@@ -132,6 +140,9 @@ export class HksMain implements IAkariShardInitDispose {
    * 由海斗页打开对应玩法页。2.5s 轮询保留作兜底，两条路径都在海斗页内幂等。
    */
   private _setupChampSelectPush() {
+    // 选人悬浮/交换会在几百毫秒内连续变化（实测 170ms 一次交替），防抖合并成一次推送
+    let debounceTimer: NodeJS.Timeout | null = null
+
     this._mobxUtils.reaction(
       () => {
         const data = this._leagueClient.data
@@ -143,9 +154,20 @@ export class HksMain implements IAkariShardInitDispose {
         return me?.championId ?? 0
       },
       (championId) => {
+        if (debounceTimer) {
+          clearTimeout(debounceTimer)
+          debounceTimer = null
+        }
+
+        // 退出选人阶段：清掉待推送与重试
         if (!championId) {
+          if (this._pushRetryTimer) {
+            clearInterval(this._pushRetryTimer)
+            this._pushRetryTimer = null
+          }
           return
         }
+
         const heroName = this.tierService.getHeroNameByChampionId(championId)
         if (!heroName) {
           this._logger.warn({
@@ -154,13 +176,76 @@ export class HksMain implements IAkariShardInitDispose {
           })
           return
         }
-        this._logger.info({
-          message: `选人联动推送：${championId} ${heroName}`,
-          namespace: HksMain.id
-        })
-        this._ipc.sendEvent(HksMain.id, 'champ-select-hero', { championId, heroName })
+
+        debounceTimer = setTimeout(() => {
+          debounceTimer = null
+          this._logger.info({
+            message: `选人联动推送：${championId} ${heroName}`,
+            namespace: HksMain.id
+          })
+          // 链路一：渲染层订阅（HksGuide 收到后提示 + postMessage）
+          this._ipc.sendEvent(HksMain.id, 'champ-select-hero', { championId, heroName })
+          // 链路二（主链路）：主进程直接往 iframe 里注入 openHero 调用。
+          // 不依赖页面轮询和 postMessage 跨 origin 投递，带上重试覆盖「页面还没加载完」。
+          this._pushToHksPage(heroName)
+        }, 400)
       }
     )
+  }
+
+  /**
+   * 直接在主窗口的 akari://hksweb iframe frame 里执行 openHero。
+   * 通过 WebFrameMain.executeJavaScript 注入，绕开 postMessage 与页面轮询两条
+   * 曾被验证不可靠的路径；每秒重试直到页面就绪（openHero 可用）或超时。
+   */
+  private _pushToHksPage(heroName: string) {
+    if (this._pushRetryTimer) {
+      return
+    }
+
+    let attempts = 0
+    const stop = () => {
+      if (this._pushRetryTimer) {
+        clearInterval(this._pushRetryTimer)
+        this._pushRetryTimer = null
+      }
+    }
+
+    const attempt = async () => {
+      try {
+        const win = BrowserWindow.getAllWindows().find((w) =>
+          w.webContents.getURL().includes('main-window')
+        )
+        const frames = win?.webContents.mainFrame.framesInSubtree ?? []
+        const frame = frames.find((f) => f.url.startsWith('akari://hksweb'))
+        if (!frame) {
+          // 海斗页没开着：静默放弃（联动只对打开的页面生效）
+          this._logger.info({ message: '选人联动：主窗口内未找到海斗页 iframe', namespace: HksMain.id })
+          stop()
+          return
+        }
+        const applied = await frame.executeJavaScript(
+          `typeof openHero === 'function' ? (openHero(${JSON.stringify(heroName)}, 'builds', { pushHistory: false }), true) : false`
+        )
+        if (applied === true) {
+          this._logger.info({ message: `选人联动：iframe 注入 openHero 成功（${heroName}）`, namespace: HksMain.id })
+          stop()
+          return
+        }
+      } catch (e) {
+        this._logger.warn({
+          message: `选人联动：iframe 注入异常 ${e instanceof Error ? e.message : String(e)}`,
+          namespace: HksMain.id
+        })
+      }
+      if (++attempts >= 15) {
+        this._logger.warn({ message: '选人联动：iframe 注入重试超时，放弃本轮', namespace: HksMain.id })
+        stop()
+      }
+    }
+
+    attempt()
+    this._pushRetryTimer = setInterval(attempt, 1000)
   }
 
   /**

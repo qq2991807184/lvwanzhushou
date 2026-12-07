@@ -44,7 +44,12 @@ function readResponse(file: string): Response {
     const ext = path.extname(file).toLowerCase()
     return new Response(new Uint8Array(body), {
       status: 200,
-      headers: { 'Content-Type': MIME_TYPES[ext] ?? 'application/octet-stream' }
+      headers: {
+        'Content-Type': MIME_TYPES[ext] ?? 'application/octet-stream',
+        // 关键：禁掉 Chromium 对协议响应的缓存。曾出现 iframe 拿着旧版
+        // index.html 跑了一整局（页面轮询根本不存在，接口 11 分钟零请求）。
+        'Cache-Control': 'no-store'
+      }
     })
   } catch {
     return new Response('Not Found', { status: 404, headers: { 'Content-Type': 'text/plain' } })
@@ -68,7 +73,7 @@ export interface HksWebHandlerOptions {
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { 'Content-Type': 'application/json; charset=utf-8' }
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }
   })
 }
 

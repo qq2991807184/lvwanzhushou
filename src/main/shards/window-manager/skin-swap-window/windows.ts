@@ -34,8 +34,12 @@ export class AkariSkinSwapWindow extends BaseAkariWindow<
   static readonly CAROUSEL_LEFT_RATIO = 0.315
   /** 官方轮播条宽度占客户端宽度的比例 */
   static readonly CAROUSEL_WIDTH_RATIO = 0.37
-  /** 官方轮播条下边缘在客户端高度中的比例（实测 ~0.81，下方还有浏览技能/聊天栏，不贴底） */
-  static readonly CAROUSEL_BOTTOM_RATIO = 0.81
+  /**
+   * 浮窗底缘在客户端高度中的比例。
+   * 官方轮播条下边缘实测 ~0.81；用户要求整体再抬高一点（骑在轮播条上方），
+   * 取 0.78——1080p 客户端约比轮播条下边缘高 30px，不再压住「浏览技能」行。
+   */
+  static readonly CAROUSEL_BOTTOM_RATIO = 0.78
   /** 贴客户端边缘的安全边距（越界钳制用） */
   static readonly EDGE_MARGIN = 8
   static readonly POSITION_POLL_INTERVAL = 1500
@@ -148,7 +152,7 @@ export class AkariSkinSwapWindow extends BaseAkariWindow<
   /**
    * 长条浮窗覆盖官方皮肤轮播条的位置（展开与收起同一锚点）：
    * 左缘对齐轮播条左缘（0.315），宽度 = 轮播条宽（0.37，跟随客户端），
-   * 底缘对齐轮播条下边缘（0.81 高度处），长条比轮播条高、向上延伸盖住原画留白区。
+   * 底缘对齐 0.78 高度处（略高于官方轮播条下边缘），长条比轮播条高、向上延伸盖住原画留白区。
    * placement 返回的是 DPI 归一化逻辑坐标，与 Electron setPosition 的 DIP 一致。
    */
   private _repositionToClientWindow() {
