@@ -89,7 +89,8 @@ const rendererZhCN = mergeRendererResources(
 )
 
 i18next.init({
-  lng: 'en',
+  // 默认中文：个别窗口若没触发 locale 监听，也不至于整屏英文
+  lng: 'zh-CN',
   fallbackLng: 'zh-CN',
   debug: import.meta.env.DEV,
   interpolation: {
