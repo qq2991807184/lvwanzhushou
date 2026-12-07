@@ -36,27 +36,35 @@
       });
     })();
 
-    // LvWan：选人自动弹窗轮询（2.5s）。页面开着时进入大乱斗选人/切换英雄，
-    // 自动打开对应英雄玩法页；后端已限定 queueId=450 或自定义嚎哭深渊地图。
+    // LvWan：选人自动弹窗轮询（2.5s）。后端已限定 queueId=450 或自定义嚎哭深渊地图。
+    // 不按「每个英雄只弹一次」去重：只要处于大乱斗选人、且页面当前不在该英雄的
+    // 玩法页，就拉回来——覆盖「切走主界面页面再回来」「页面重载后停在首页」
+    // 「手动退回首页」等场景。去重只作用于 toast，避免每 2.5s 刷一条提示。
     // 不走原版 __HKS_EMBEDDED__ 轮询入口，避免连带触发它的自动云端保存流程。
     (function () {
-      var hksPollLastKey = "";
+      var hksToastLastKey = "";
       setInterval(function () {
         if (typeof openHero !== "function" || typeof getHero !== "function") return;
+        if (typeof state === "undefined" || !state.data) return;
         fetch("/api/hks/champ-select", { cache: "no-store" })
           .then(function (res) { return res.json(); })
           .then(function (payload) {
             var data = payload && payload.ok === true ? payload.data : null;
             if (!data || data.inChampSelect !== true || data.supportedMode !== true) {
-              hksPollLastKey = "";
+              hksToastLastKey = "";
               return;
             }
             var name = String(data.heroName || "").trim();
             if (!name || !getHero(name)) return;
-            var key = String(data.championId || 0) + ":" + name;
-            if (key === hksPollLastKey) return;
-            hksPollLastKey = key;
+            if (state.view === "hero" && state.selectedHero === name) return;
             openHero(name, "builds", { pushHistory: false });
+            var key = String(data.championId || 0) + ":" + name;
+            if (key !== hksToastLastKey) {
+              hksToastLastKey = key;
+              if (typeof showToast === "function") {
+                showToast("已识别海克斯大乱斗英雄：" + name, "success", 1400);
+              }
+            }
           })
           .catch(function () {
             // LCU 未连接 / 接口暂不可用，静默
